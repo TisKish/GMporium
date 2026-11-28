@@ -42,6 +42,13 @@ public class CharacterService {
         return characters.findAll();
     }
 
+    public List<PlayerCharacter> findVisibleTo(String username, boolean isDm) {
+        if (isDm) {
+            return characters.findAll();
+        }
+        return characters.findByOwnerUsername(username);
+    }
+
     public PlayerCharacter findById(Long id) {
         return characters.findById(id).orElseThrow(() -> new CharacterNotFoundException(id));
     }
