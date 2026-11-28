@@ -1,6 +1,6 @@
-package com.tiskish.GMporium.backend.web;
+package com.tiskish.GMporium.web;
 
-import com.tiskish.GMporium.backend.service.CharacterNotFoundException;
+import com.tiskish.GMporium.service.CharacterNotFoundException;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;

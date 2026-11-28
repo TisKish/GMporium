@@ -1,4 +1,4 @@
-package com.tiskish.GMporium.backend.model;
+package com.tiskish.GMporium.model;
 
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
@@ -141,5 +141,19 @@ public class PlayerCharacter {
 
     public List<InventoryItem> getItems() {
         return items;
+    }
+
+    /**
+     * Derived, not stored: carrying capacity is STR x 15 lb (PHB rule).
+     * A getter-only property — JPA ignores it (field access, since @Id is
+     * on a field) and Jackson serializes it, so the frontend gets it free.
+     */
+    public int getCarryingCapacity() {
+        return abilityScores.getStrength() * 15;
+    }
+
+    /** Derived, not stored: sum of weight x quantity over everything carried. */
+    public double getTotalWeight() {
+        return items.stream().mapToDouble(i -> i.getWeight() * i.getQuantity()).sum();
     }
 }

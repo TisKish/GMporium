@@ -1,6 +1,6 @@
-package com.tiskish.GMporium.backend.repository;
+package com.tiskish.GMporium.repository;
 
-import com.tiskish.GMporium.backend.model.PlayerCharacter;
+import com.tiskish.GMporium.model.PlayerCharacter;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.tiskish.GMporium.backend.model;
+package com.tiskish.GMporium.model;
 
 /**
  * Diablo-style paper-doll slots. One item per slot; equipping into an

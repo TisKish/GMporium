@@ -1,14 +1,14 @@
-package com.tiskish.GMporium.backend.service;
+package com.tiskish.GMporium.service;
 
-import com.tiskish.GMporium.backend.model.EquipmentSlot;
-import com.tiskish.GMporium.backend.model.InventoryItem;
-import com.tiskish.GMporium.backend.model.ItemCategory;
-import com.tiskish.GMporium.backend.model.PlayerCharacter;
-import com.tiskish.GMporium.backend.model.Rarity;
-import com.tiskish.GMporium.backend.model.TrackedResource;
-import com.tiskish.GMporium.backend.repository.CharacterRepository;
-import com.tiskish.GMporium.backend.repository.ItemRepository;
-import com.tiskish.GMporium.backend.repository.ResourceRepository;
+import com.tiskish.GMporium.model.EquipmentSlot;
+import com.tiskish.GMporium.model.InventoryItem;
+import com.tiskish.GMporium.model.ItemCategory;
+import com.tiskish.GMporium.model.PlayerCharacter;
+import com.tiskish.GMporium.model.Rarity;
+import com.tiskish.GMporium.model.TrackedResource;
+import com.tiskish.GMporium.repository.CharacterRepository;
+import com.tiskish.GMporium.repository.ItemRepository;
+import com.tiskish.GMporium.repository.ResourceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.EnumMap;

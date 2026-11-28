@@ -1,7 +1,7 @@
-package com.tiskish.GMporium.backend.web;
+package com.tiskish.GMporium.web;
 
-import com.tiskish.GMporium.backend.model.PlayerCharacter;
-import com.tiskish.GMporium.backend.service.CharacterService;
+import com.tiskish.GMporium.model.PlayerCharacter;
+import com.tiskish.GMporium.service.CharacterService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 

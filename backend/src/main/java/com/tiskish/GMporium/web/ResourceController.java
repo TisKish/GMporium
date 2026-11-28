@@ -1,7 +1,7 @@
-package com.tiskish.GMporium.backend.web;
+package com.tiskish.GMporium.web;
 
-import com.tiskish.GMporium.backend.model.TrackedResource;
-import com.tiskish.GMporium.backend.service.CharacterService;
+import com.tiskish.GMporium.model.TrackedResource;
+import com.tiskish.GMporium.service.CharacterService;
 import org.springframework.web.bind.annotation.*;
 
 /** Spend/restore tracked resources. Item mutations live in ItemController. */

@@ -1,4 +1,4 @@
-package com.tiskish.GMporium.backend.service;
+package com.tiskish.GMporium.service;
 
 /**
  * Thrown when a character id doesn't exist. The API layer turns this into a

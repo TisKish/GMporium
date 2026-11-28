@@ -1,4 +1,4 @@
-package com.tiskish.GMporium.backend.model;
+package com.tiskish.GMporium.model;
 
 /**
  * BG3-style filter tabs. Every item has exactly one category, which is what

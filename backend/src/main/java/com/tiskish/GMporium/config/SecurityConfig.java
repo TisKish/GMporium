@@ -12,6 +12,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.util.List;
 
 /**
  * Square-one auth: HTTP Basic with in-memory users, DM vs player roles.
@@ -29,6 +33,9 @@ public class SecurityConfig {
                 // The React dev server runs on another origin; CSRF tokens would
                 // block it. Disabled for local dev only — re-enable before deploying.
                 .csrf(csrf -> csrf.disable())
+                // Capacitor apps are cross-origin by nature (the phone app calls
+                // the backend over the LAN), so CORS must be explicitly allowed
+                // for the app's origins — see corsConfigurationSource below.
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 // Lets the H2 console render inside a browser frame.
                 .headers(headers -> headers.frameOptions(frame -> frame.disable()))
@@ -59,6 +66,14 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * CORS for the Capacitor app. The phone app runs from https://localhost
+     * (Android) or capacitor://localhost (iOS), so the browser/WebView
+     * treats backend calls as cross-origin and blocks them unless the
+     * backend explicitly allows the origin. Credentials are on (HTTP
+     * Basic), so origins must be listed explicitly, not "*". Web dev is
+     * unaffected: the Vite proxy keeps it same-origin.
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -70,5 +85,4 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/api/**", config);
         return source;
     }
-
 }

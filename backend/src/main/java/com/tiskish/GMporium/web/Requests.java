@@ -1,9 +1,8 @@
-package com.tiskish.GMporium.backend.web;
+package com.tiskish.GMporium.web;
 
-import com.tiskish.GMporium.backend.model.EquipmentSlot;
-import com.tiskish.GMporium.backend.model.ItemCategory;
-import com.tiskish.GMporium.backend.model.Rarity;
-
+import com.tiskish.GMporium.model.EquipmentSlot;
+import com.tiskish.GMporium.model.ItemCategory;
+import com.tiskish.GMporium.model.Rarity;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
