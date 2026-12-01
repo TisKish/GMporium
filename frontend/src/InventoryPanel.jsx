@@ -31,21 +31,29 @@ import { SLOT_LABELS } from "./EquipmentPanel";
 
 export const CATEGORIES = [
   "WEAPON",
-  "ARMOR",
-  "CONSUMABLE",
+  "POTION",
+  "SCROLL",
+  "FOOD",
   "GEAR",
   "TOOL",
+  "KEY",
   "TREASURE",
+  "INGREDIENT",
+  "COMPONENT",
   "MISC",
 ];
 
 const CATEGORY_LABELS = {
   WEAPON: "Weapons",
-  ARMOR: "Armor",
-  CONSUMABLE: "Consumables",
+  POTION: "Potions",
+  SCROLL: "Spell Scrolls",
+  FOOD: "Food",
   GEAR: "Gear",
   TOOL: "Tools",
+  KEY: "Key Items",
   TREASURE: "Treasure",
+  INGREDIENT: "Ingredients",
+  COMPONENT: "Components",
   MISC: "Misc",
 };
 
@@ -58,7 +66,7 @@ const EQUIPPABLE_SLOTS = {
   TREASURE: ["NECK", "RING_1", "RING_2"],
 };
 
-const RARITIES = ["COMMON", "UNCOMMON", "RARE", "VERY_RARE", "LEGENDARY"];
+const RARITIES = ["COMMON", "UNCOMMON", "RARE", "VERY_RARE", "LEGENDARY", "ARTIFACT"];
 
 /**
  * BG3-style inventory, Ionic edition: filter segments, a search bar, a
@@ -264,7 +272,7 @@ export default function InventoryPanel({ character, mutate }) {
                     Unequip
                   </IonButton>
                 )}
-                {selected.category === "CONSUMABLE" && (
+                {selected.category === "POTION" && (
                   <IonButton onClick={() => mutate(() => api.useItem(selected.id))}>
                     Use
                   </IonButton>

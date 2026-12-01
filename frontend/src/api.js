@@ -1,17 +1,43 @@
-// All backend calls go through here. The Vite dev server proxies /api/*
-// to the Spring Boot backend (see vite.config.js), so these are same-origin
-// fetches with no CORS headaches.
-//
-// Auth: HTTP Basic, credentials kept in memory only. That's fine for local
-// dev; a deployed app would use a session cookie or token instead.
+/*
+ * WHAT THIS FILE DOES, IN PLAIN ENGLISH
+ * --------------------------------------
+ * Every backend call the app makes lives in this one file, so no
+ * screen ever talks to the backend directly. There are only two kinds
+ * of calls left, because the app is now inventory only:
+ *   - listCharacters(): get the characters you may see, each one with
+ *     its full inventory attached. The backend already filters this
+ *     list: the DM gets the whole party, a player gets only their own
+ *     character. This call also doubles as the login check.
+ *   - the item calls (addItem, dropItem, equipItem, unequipItem,
+ *     useItem): change one item. Every one of them returns the UPDATED
+ *     character, so the screen can swap it straight in with no extra
+ *     request.
+ *
+ * The old calls are gone: damage, heal, long rest, and use/restore
+ * resource belonged to the character sheet, which is scrapped. The
+ * backend still has those endpoints, but nothing here calls them.
+ * If sheets ever come back, those functions come back here too.
+ *
+ * HOW THE CALLS TRAVEL
+ * --------------------
+ * Web dev: the Vite dev server proxies /api/* to the Spring Boot
+ * backend (see vite.config.js), so these are same-origin fetches with
+ * no CORS headaches. Capacitor (phone): the app needs an absolute URL
+ * to a backend the phone can reach (your PC's LAN IP on the same
+ * Wi-Fi, or a deployed backend later). Resolution order: a server URL
+ * saved in the app (login screen, native only) wins, then VITE_API_URL
+ * baked in at build time, then relative paths.
+ *
+ * AUTH
+ * ----
+ * HTTP Basic, credentials kept in memory only (never in localStorage).
+ * That is fine for local dev; a deployed app would use a session
+ * cookie or token instead.
+ */
+
 let credentials = null;
 
-// Where the API lives. Web dev: relative paths, the Vite proxy forwards
-// /api to the backend. Capacitor: the app runs from https://localhost on
-// the phone, so it needs an absolute URL to a backend the phone can reach
-// (your PC's LAN IP on the same Wi-Fi, or a deployed backend later).
-// Resolution order: a server URL saved in the app (login screen, native
-// only) wins, then VITE_API_URL baked in at build time, then relative.
+// Where the API lives. See the "how the calls travel" note above.
 function apiBase() {
   return localStorage.getItem("apiBase") || import.meta.env.VITE_API_URL || "";
 }
@@ -24,6 +50,19 @@ export function clearCredentials() {
   credentials = null;
 }
 
+/*
+ * REQUEST: THE ONE FETCH HELPER
+ * -----------------------------
+ * Every call below goes through here. It attaches the login header,
+ * sends the request, and turns a bad answer into a plain error message:
+ *   - 401 means the username or password was wrong.
+ *   - 403 means you are logged in but not allowed to touch that
+ *     character or item (for example, another player's item).
+ *   - anything else that failed carries the backend's own error text
+ *     when it has one, or a plain "Request failed (status)" fallback.
+ * A 204 answer means "success, no content to return", so we return
+ * null instead of trying to read a body that is not there.
+ */
 async function request(path, options = {}) {
   const res = await fetch(`${apiBase()}${path}`, {
     ...options,
@@ -34,7 +73,7 @@ async function request(path, options = {}) {
     },
   });
   if (res.status === 401) throw new Error("Bad username or password");
-  if (res.status === 403) throw new Error("Only the DM can do that");
+  if (res.status === 403) throw new Error("You don't have access to that");
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || `Request failed (${res.status})`);
@@ -44,40 +83,34 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  // List the characters you may see, with their inventories attached.
   listCharacters: () => request("/api/characters"),
-  getCharacter: (id) => request(`/api/characters/${id}`),
-  damage: (id, amount) =>
-    request(`/api/characters/${id}/damage`, {
-      method: "POST",
-      body: JSON.stringify({ amount }),
-    }),
-  heal: (id, amount) =>
-    request(`/api/characters/${id}/heal`, {
-      method: "POST",
-      body: JSON.stringify({ amount }),
-    }),
-  longRest: (id) =>
-    request(`/api/characters/${id}/long-rest`, { method: "POST" }),
-  useResource: (id) =>
-    request(`/api/resources/${id}/use`, { method: "POST" }),
-  restoreResource: (id) =>
-    request(`/api/resources/${id}/restore`, { method: "POST" }),
-  // Item mutations all return the updated character, like every other
-  // mutation in this app, so the UI just swaps it in.
+
+  // Add a new item to a character's inventory. Returns the updated character.
   addItem: (characterId, item) =>
     request(`/api/characters/${characterId}/items`, {
       method: "POST",
       body: JSON.stringify(item),
     }),
+
+  // Drop (delete) an item. Returns the updated character.
   dropItem: (id) =>
     request(`/api/items/${id}`, { method: "DELETE" }),
+
+  // Equip an item into a slot (for example, a sword to MAIN_HAND).
+  // Returns the updated character.
   equipItem: (id, slot) =>
     request(`/api/items/${id}/equip`, {
       method: "POST",
       body: JSON.stringify({ slot }),
     }),
+
+  // Unequip an item back to the backpack. Returns the updated character.
   unequipItem: (id) =>
     request(`/api/items/${id}/unequip`, { method: "POST" }),
+
+  // Use one charge of a consumable (a potion, a ration, and so on).
+  // Returns the updated character.
   useItem: (id) =>
     request(`/api/items/${id}/use`, { method: "POST" }),
 };

@@ -287,7 +287,17 @@ export default function CategoryView({ character, category, onChange }) {
                     Unequip
                   </IonButton>
                 )}
-                {selected.category === "CONSUMABLE" && (
+                {/*
+                  THE USE BUTTON (POTIONS AND FOOD ONLY)
+                  --------------------------------------
+                  Only potions and food can be used from the detail sheet:
+                  drinking a potion or eating a ration. Everything else
+                  (weapons, scrolls, keys, tools) has no Use action, so
+                  no button appears for it. This used to check for the
+                  old CONSUMABLE category; with the new category list,
+                  potions and food are the usable ones.
+                */}
+                {(selected.category === "POTION" || selected.category === "FOOD") && (
                   <IonButton onClick={() => mutate(() => api.useItem(selected.id))}>
                     Use
                   </IonButton>
@@ -341,7 +351,7 @@ export default function CategoryView({ character, category, onChange }) {
             per unit, rarity, and notes (optional). The category and
             subcategory together decide which slot the item can go into
             later, so they are the two fields to get right: a helmet is
-            GEAR + HEAD, a shield is ARMOR + SHIELD. Changing the
+            GEAR + HEAD, a shield is GEAR + SHIELD in the new category list. Changing the
             category resets the subcategory to the first sensible one
             for the new category, so the two can never disagree.
           */}
@@ -395,7 +405,7 @@ export default function CategoryView({ character, category, onChange }) {
                 ------------------
                 The finer kind inside the chosen category. This is what
                 decides which paper-doll slot the item can go into: a
-                helmet is GEAR with subcategory HEAD, a shield is ARMOR
+                helmet is GEAR with subcategory HEAD, a shield is GEAR
                 with subcategory SHIELD. The options change with the
                 category above, so you are never offered HEAD for a
                 potion. Changing the category resets this to the first

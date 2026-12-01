@@ -1,0 +1,264 @@
+/*
+ * THE ICONS FOR THE CATEGORY TILES
+ * --------------------------------
+ * Each category gets one Ionicon, imported by name from the "ionicons"
+ * package that is already installed. The names below are the icon
+ * objects themselves (not pictures): CategoryGrid.jsx hands one to
+ * <IonIcon>, which draws it. Every name here was checked against the
+ * installed ionicons version, so none of them is a guess.
+ */
+import {
+  bag,
+  cube,
+  diamond,
+  documentText,
+  ellipsisHorizontal,
+  flask,
+  flash,
+  hammer,
+  key,
+  leaf,
+  restaurant,
+} from "ionicons/icons";
+
+/*
+ * WHAT THIS FILE DOES, IN PLAIN ENGLISH
+ * --------------------------------------
+ * This file holds the shared lists, labels, and slot rules for
+ * inventory and equipment, in one place, so every screen uses the
+ * same words and the same rules. It has no screen of its own and no
+ * backend calls. It is just data plus two tiny helper functions.
+ *
+ * THE TWO LEVELS OF AN ITEM
+ * --------------------------
+ * Every item has a category AND a subcategory:
+ * - CATEGORIES: the seven big groups, in the order they appear on the
+ *   category grid. These words must match the backend exactly (the
+ *   ItemCategory enum in Java), because the backend sends items with a
+ *   category like "WEAPON" and the frontend sorts by that word.
+ * - SUBCATEGORIES: the finer kind inside a category. A helmet is GEAR
+ *   with subcategory HEAD. A shield is ARMOR with subcategory SHIELD.
+ *   A ring is TREASURE with subcategory RING. Potions and rope are
+ *   NONE, which means "never worn". These words must also match the
+ *   backend exactly (the ItemSubcategory enum in Java).
+ * - CATEGORY_LABELS / SUBCATEGORY_LABELS: the friendly names shown on
+ *   screen ("Weapons" instead of "WEAPON", "Head" instead of "HEAD").
+ * - RARITIES: the five rarity levels, for the add-item form.
+ * - SLOT_LABELS: the friendly name for each paper-doll slot
+ *   ("Main Hand" instead of "MAIN_HAND").
+ *
+ * THE SLOT RULES (THE IMPORTANT PART)
+ * -----------------------------------
+ * SLOT_RULES says which (category, subcategory) pairs each paper-doll
+ * slot accepts. Read one line as a sentence: "the HEAD slot accepts
+ * ARMOR + HEAD and GEAR + HEAD". That is the helmet example: a GEAR
+ * helmet with subcategory HEAD fits, a GEAR rope with subcategory
+ * NONE does not, and a WEAPON sword does not either.
+ * This table MIRRORS the server's SLOT_RULES in CharacterService.
+ * It is only used here to decide what the slot picker offers and what
+ * the equip dropdown lists. The server still enforces the real rule,
+ * so if this copy ever goes stale the server rejects the bad equip
+ * with an error instead of breaking anything.
+ *
+ * THE TWO HELPERS
+ * ---------------
+ * - canEquip(item, slot): true if this item's (category, subcategory)
+ *   pair is in the slot's accepted list. Used by the paper doll to
+ *   decide which backpack items to offer for a slot.
+ * - slotsFor(item): every slot this item could go into. Used by the
+ *   item detail sheet to fill in the equip dropdown. An item with no
+ *   fitting slot (a potion) gets an empty list, so no Equip button
+ *   appears for it.
+ * - SUBCATEGORIES_BY_CATEGORY: which subcategories the add-item form
+ *   offers for each category, so you are not offered HEAD for a potion.
+ */
+
+export const CATEGORIES = [
+  "WEAPON",
+  "POTION",
+  "SCROLL",
+  "FOOD",
+  "GEAR",
+  "TOOL",
+  "KEY",
+  "TREASURE",
+  "INGREDIENT",
+  "COMPONENT",
+  "MISC",
+];
+
+export const CATEGORY_LABELS = {
+  WEAPON: "Weapons",
+  POTION: "Potions",
+  SCROLL: "Scrolls",
+  FOOD: "Food",
+  GEAR: "Gear",
+  TOOL: "Tools",
+  KEY: "Keys",
+  TREASURE: "Treasure",
+  INGREDIENT: "Ingredients",
+  COMPONENT: "Components",
+  MISC: "Misc",
+};
+
+/*
+ * CATEGORY_ICONS: THE PICTURE FOR EACH TILE
+ * ----------------------------------------
+ * One Ionicon per category, chosen to read at a glance on a small tile:
+ * - WEAPON: flash (a lightning bolt). Ionicons has no sword, so the
+ *   bolt stands in for "weapon" the way a crossed-swords emoji would.
+ * - POTION: flask, the classic potion bottle.
+ * - SCROLL: document-text, a rolled-up written page.
+ * - FOOD: restaurant, a fork and knife.
+ * - GEAR: bag, a backpack, for ropes, torches, and adventuring gear.
+ * - TOOL: hammer, for thieves' tools and kits.
+ * - KEY: key, literally a key.
+ * - TREASURE: diamond, a cut gem.
+ * - INGREDIENT: leaf, a sprig, for herbs and alchemy ingredients.
+ * - COMPONENT: cube, a small solid piece, for spell components.
+ * - MISC: ellipsis-horizontal, three dots, for "everything else".
+ * To change an icon, swap the name here for any other Ionicon name
+ * (for example, "restaurant" to "pizza" for food). The tile code in
+ * CategoryGrid.jsx does not change: it just looks the icon up here.
+ */
+export const CATEGORY_ICONS = {
+  WEAPON: flash,
+  POTION: flask,
+  SCROLL: documentText,
+  FOOD: restaurant,
+  GEAR: bag,
+  TOOL: hammer,
+  KEY: key,
+  TREASURE: diamond,
+  INGREDIENT: leaf,
+  COMPONENT: cube,
+  MISC: ellipsisHorizontal,
+};
+
+export const SUBCATEGORIES = [
+  "NONE",
+  "HEAD",
+  "NECK",
+  "SHOULDERS",
+  "CHEST",
+  "HANDS",
+  "WAIST",
+  "LEGS",
+  "FEET",
+  "RING",
+  "MAIN_HAND",
+  "OFF_HAND",
+  "TWO_HANDED",
+  "SHIELD",
+];
+
+export const SUBCATEGORY_LABELS = {
+  NONE: "None (not worn)",
+  HEAD: "Head",
+  NECK: "Neck",
+  SHOULDERS: "Shoulders",
+  CHEST: "Chest",
+  HANDS: "Hands",
+  WAIST: "Waist",
+  LEGS: "Legs",
+  FEET: "Feet",
+  RING: "Ring",
+  MAIN_HAND: "Main hand",
+  OFF_HAND: "Off hand",
+  TWO_HANDED: "Two-handed",
+  SHIELD: "Shield",
+};
+
+// Which subcategories make sense for each category in the add-item form.
+// A weapon is held in a hand, armor and gear are worn on the body, a
+// treasure is worn as jewelry, and consumables, tools, and misc are
+// never worn, so they only get NONE.
+export const SUBCATEGORIES_BY_CATEGORY = {
+  WEAPON: ["MAIN_HAND", "OFF_HAND", "TWO_HANDED"],
+  POTION: ["NONE"],
+  SCROLL: ["NONE"],
+  FOOD: ["NONE"],
+  GEAR: ["HEAD", "SHOULDERS", "CHEST", "HANDS", "WAIST", "LEGS", "FEET", "NONE"],
+  TOOL: ["NONE"],
+  KEY: ["NONE"],
+  TREASURE: ["NECK", "RING"],
+  INGREDIENT: ["NONE"],
+  COMPONENT: ["NONE"],
+  MISC: ["NONE"],
+};
+
+export const RARITIES = ["COMMON", "UNCOMMON", "RARE", "VERY_RARE", "LEGENDARY"];
+
+export const SLOT_LABELS = {
+  HEAD: "Head",
+  NECK: "Neck",
+  SHOULDERS: "Shoulders",
+  CHEST: "Chest",
+  HANDS: "Hands",
+  WAIST: "Waist",
+  LEGS: "Legs",
+  FEET: "Feet",
+  RING_1: "Ring",
+  RING_2: "Ring",
+  MAIN_HAND: "Main Hand",
+  OFF_HAND: "Off Hand",
+};
+
+// The slots, in paper-doll order (top to bottom, left to right).
+export const SLOTS = [
+  "HEAD",
+  "NECK",
+  "SHOULDERS",
+  "CHEST",
+  "HANDS",
+  "WAIST",
+  "LEGS",
+  "FEET",
+  "RING_1",
+  "RING_2",
+  "MAIN_HAND",
+  "OFF_HAND",
+];
+
+// Each slot lists the (category, subcategory) pairs it accepts, as
+// short "CATEGORY/SUBCATEGORY" strings. This is the frontend mirror of
+// CharacterService.SLOT_RULES on the backend.
+export const SLOT_RULES = {
+  HEAD: ["ARMOR/HEAD", "GEAR/HEAD"],
+  NECK: ["TREASURE/NECK"],
+  SHOULDERS: ["ARMOR/SHOULDERS", "GEAR/SHOULDERS"],
+  CHEST: ["ARMOR/CHEST", "GEAR/CHEST"],
+  HANDS: ["ARMOR/HANDS", "GEAR/HANDS"],
+  WAIST: ["ARMOR/WAIST", "GEAR/WAIST"],
+  LEGS: ["ARMOR/LEGS", "GEAR/LEGS"],
+  FEET: ["ARMOR/FEET", "GEAR/FEET"],
+  RING_1: ["TREASURE/RING"],
+  RING_2: ["TREASURE/RING"],
+  MAIN_HAND: ["WEAPON/MAIN_HAND", "WEAPON/TWO_HANDED"],
+  OFF_HAND: ["WEAPON/OFF_HAND", "ARMOR/SHIELD"],
+};
+
+// True if this item's (category, subcategory) pair is accepted by this slot.
+// An item with no subcategory stored (older data) is treated as NONE.
+export function canEquip(item, slot) {
+  const pair = `${item.category}/${item.subcategory || "NONE"}`;
+  return (SLOT_RULES[slot] || []).includes(pair);
+}
+
+// Every slot this item could go into, in doll order. Empty when the
+// item is never worn (for example, a potion).
+export function slotsFor(item) {
+  return SLOTS.filter((slot) => canEquip(item, slot));
+}
+
+// A short, readable description of what a slot accepts, for the slot
+// picker ("Accepts: GEAR Head, ARMOR Head"). Shown so the rule is
+// visible instead of hidden.
+export function slotAcceptsText(slot) {
+  return (SLOT_RULES[slot] || [])
+    .map((pair) => {
+      const [cat, sub] = pair.split("/");
+      return `${CATEGORY_LABELS[cat]} ${SUBCATEGORY_LABELS[sub]}`;
+    })
+    .join(", ");
+}

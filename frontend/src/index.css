@@ -108,6 +108,25 @@ ion-input.amountinput { flex: 0 0 7rem; }
 .invcard { cursor: pointer; margin: 0; }
 .invcard.selected { border: 2px solid var(--ion-color-primary); }
 
+/* --- Landing screen and category grid (inventory-only app) --- */
+
+/* Big tappable cards: the Inventory option on the landing screen, and
+   each character on the DM's picker. The whole card is the button. */
+.landingcard { cursor: pointer; margin: 0 0 0.75rem 0; }
+.landingcard:hover { border-color: var(--accent); }
+
+/* One tile per item category on the grid. Same idea: the whole card
+   is the button, and a hover border shows it is tappable. The tile
+   contents are centered, so the icon sits neatly above the name. */
+.catcard { cursor: pointer; margin: 0; text-align: center; }
+.catcard:hover { border-color: var(--accent); }
+
+/* The category icon on each tile. Big enough to read at a glance, in
+   the accent color so it stands out from the text. To make the icons
+   bigger or smaller, change the font-size here; to recolor them, change
+   the color (any CSS color works, or var(--accent) for the theme color). */
+.catcard .caticon { font-size: 2.25rem; color: var(--accent); margin-bottom: 0.25rem; }
+
 /* --- Equipment paper doll (bespoke layout; Ionic has no doll) --- */
 
 .doll {
