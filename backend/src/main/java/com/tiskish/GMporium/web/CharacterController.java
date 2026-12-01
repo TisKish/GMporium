@@ -189,17 +189,22 @@ public class CharacterController {
     /*
      * addItem() — POST /api/characters/{id}/items
      * -------------------------------------------
-     * Add a new inventory item to a character's backpack.
-     * Like every other mutation in this app, it returns the updated
-     * character (not just the new item) so the UI can swap it straight
-     * in. Same ownership check as damage(), inside the service.
+     * Add a new inventory item to a character's backpack. The request
+     * body carries the item's category AND subcategory: for example, a
+     * helmet is category GEAR with subcategory HEAD, and that pair is
+     * what later decides whether it can go in the head slot. If the
+     * subcategory is left out, the service fills in NONE (or MAIN_HAND
+     * for a weapon). Like every other mutation in this app, it returns
+     * the updated character (not just the new item) so the UI can swap
+     * it straight in. Same ownership check as damage(), inside the service.
      */
     @PostMapping("/{id}/items")
     @ResponseStatus(HttpStatus.CREATED)
     public PlayerCharacter addItem(@PathVariable("id") Long id,
             @Valid @RequestBody Requests.CreateItemRequest body) {
         return service.addItem(id, body.name(), body.quantity(), body.notes(),
-                body.category(), body.weight() == null ? 0 : body.weight(), body.rarity())
+                body.category(), body.subcategory(),
+                body.weight() == null ? 0 : body.weight(), body.rarity())
                 .getCharacter();
     }
 }

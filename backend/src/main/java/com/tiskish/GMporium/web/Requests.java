@@ -2,42 +2,106 @@ package com.tiskish.GMporium.web;
 
 import com.tiskish.GMporium.model.EquipmentSlot;
 import com.tiskish.GMporium.model.ItemCategory;
+import com.tiskish.GMporium.model.ItemSubcategory;
 import com.tiskish.GMporium.model.Rarity;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * Request bodies as records: immutable, no boilerplate, and validation
- * annotations work on record components. Controllers take these instead of
- * raw Maps — typed contracts are easier to test and to document.
+/*
+ * WHAT THIS FILE DOES, IN PLAIN ENGLISH
+ * --------------------------------------
+ * This file lists the shapes of the JSON bodies the frontend sends to
+ * the backend. Each shape is a "record": a short, fixed list of fields
+ * with names and types, and nothing else. A record is immutable, which
+ * just means its fields cannot be changed after it is built, and it
+ * comes with no extra boilerplate code to write.
+ * Controllers take these records instead of raw maps, so the shape of
+ * every request is written down in one place, the fields are typed
+ * (a number is a number, not a string that might be a number), and
+ * the validation rules written on each field (like @Min(1), which
+ * means "this number must be at least 1") are checked automatically
+ * before the controller method even runs. If a request breaks a rule,
+ * Spring answers 400 (Bad Request) instead of running the method.
+ * The private constructor at the bottom stops anyone from creating a
+ * Requests object itself: this class is only a container for the
+ * record shapes, never something you build.
  */
 public final class Requests {
 
     private Requests() {
     }
 
+    /*
+     * DamageRequest: the body for "take damage".
+     * -----------------------------------------
+     * One field: amount, the HP to lose. @Min(1) means it must be at
+     * least 1. You cannot take 0 or negative damage: a negative amount
+     * would secretly heal you, which is why the rule exists.
+     * Example body: {"amount": 8}
+     */
     public record DamageRequest(@Min(1) int amount) {
     }
 
+    /*
+     * HealRequest: the body for "heal".
+     * --------------------------------
+     * One field: amount, the HP to gain. Same @Min(1) rule as damage,
+     * for the same reason: healing by 0 or a negative number makes no
+     * sense. Example body: {"amount": 5}
+     */
     public record HealRequest(@Min(1) int amount) {
     }
 
+    /*
+     * CreateResourceRequest: the body for "add a tracked resource".
+     * ------------------------------------------------------------
+     * Two fields: name (for example "Spell Slots") and max (how many
+     * uses it has when full). @NotBlank means the name cannot be empty
+     * or just spaces. @Min(1) means max must be at least 1: a resource
+     * with 0 uses is useless. The new resource starts full.
+     * Example body: {"name": "Wild Shape", "max": 2}
+     */
     public record CreateResourceRequest(@NotBlank String name, @Min(1) int max) {
     }
 
-    /**
-     * Category, weight and rarity are optional: omitted means MISC / 0 lb /
-     * COMMON (the service applies those defaults). Weight must not be
-     * negative when it is supplied.
+    /*
+     * CreateItemRequest: the body for "add an inventory item".
+     * -------------------------------------------------------
+     * Seven fields, in order: name, quantity, notes, category,
+     * subcategory, weight, rarity.
+     * - name must not be blank (@NotBlank), and quantity must be at
+     * least 1 (@Min(1)): you cannot add zero of an item.
+     * - notes is free text and may be left out (null means "no notes").
+     * - category, subcategory, weight, and rarity are optional.
+     * Omitted means MISC / NONE / 0 lb / COMMON: the service fills
+     * those defaults in, except a WEAPON with no subcategory becomes
+     * MAIN_HAND. Weight must not be negative when it is supplied
+     * (@DecimalMin("0.0")).
+     * - category + subcategory is the pair that decides which
+     * paper-doll slot the item can go into later. A helmet is sent
+     * as category GEAR with subcategory HEAD.
+     * Example body:
+     * {"name": "Horned Helm", "quantity": 1, "category": "GEAR",
+     * "subcategory": "HEAD", "weight": 3, "rarity": "COMMON"}
      */
     public record CreateItemRequest(@NotBlank String name, @Min(1) int quantity, String notes,
-            ItemCategory category,
+            ItemCategory category, ItemSubcategory subcategory,
             @DecimalMin(value = "0.0", message = "weight must not be negative") Double weight,
             Rarity rarity) {
     }
 
+    /*
+     * EquipItemRequest: the body for "equip this item".
+     * ------------------------------------------------
+     * One field: slot, the paper-doll slot to put the item into (for
+     * example "MAIN_HAND"). @NotNull means the slot must be supplied:
+     * an equip request with no slot has nowhere to put the item.
+     * The service then checks the item's (category, subcategory) pair
+     * against that slot's accepted pairs, and rejects the equip if
+     * the pair does not fit. Example body: {"slot": "HEAD"}
+     */
     public record EquipItemRequest(@NotNull EquipmentSlot slot) {
     }
 }

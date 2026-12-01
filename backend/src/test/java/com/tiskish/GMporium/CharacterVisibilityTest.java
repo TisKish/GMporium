@@ -3,6 +3,7 @@ package com.tiskish.GMporium;
 import com.tiskish.GMporium.model.EquipmentSlot;
 import com.tiskish.GMporium.model.InventoryItem;
 import com.tiskish.GMporium.model.ItemCategory;
+import com.tiskish.GMporium.model.ItemSubcategory;
 import com.tiskish.GMporium.model.PlayerCharacter;
 import com.tiskish.GMporium.model.Rarity;
 import com.tiskish.GMporium.service.CharacterService;
@@ -233,7 +234,7 @@ class CharacterVisibilityTest {
         void playerCannotEquipAnotherPlayersItem() {
                 PlayerCharacter etsuko = newCharacter("Test Etsuko", "etsuko", 30);
                 InventoryItem sword = service.addItem(etsuko.getId(), "Longsword", 1, null,
-                                ItemCategory.WEAPON, 3, Rarity.COMMON);
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 3, Rarity.COMMON);
                 loginAs("uri", "ROLE_PLAYER");
 
                 ResponseStatusException thrown = assertThrows(ResponseStatusException.class,

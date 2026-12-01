@@ -3,6 +3,7 @@ package com.tiskish.GMporium.service;
 import com.tiskish.GMporium.model.EquipmentSlot;
 import com.tiskish.GMporium.model.InventoryItem;
 import com.tiskish.GMporium.model.ItemCategory;
+import com.tiskish.GMporium.model.ItemSubcategory;
 import com.tiskish.GMporium.model.PlayerCharacter;
 import com.tiskish.GMporium.model.Rarity;
 import com.tiskish.GMporium.model.TrackedResource;
@@ -450,14 +451,19 @@ public class CharacterService {
      * 1. Reject a negative weight. Weight cannot be below zero.
      * 2. Call findById(), which loads the character and checks access.
      * 3. Build the item, fill in sensible defaults when the caller
-     * left something out (MISC category, COMMON rarity), attach it
-     * to the character, and save it.
+     * left something out (MISC category, NONE subcategory, COMMON
+     * rarity), attach it to the character, and save it.
+     * One default is worth calling out: a WEAPON with no subcategory
+     * becomes MAIN_HAND, because a weapon with no hand given is assumed
+     * to be a main-hand weapon. Every other category with no subcategory
+     * stays NONE, which means "never worn, backpack only".
      * Returns the saved item. The controller turns it into the updated
      * character before sending it back to the frontend.
      */
     @Transactional
     public InventoryItem addItem(Long characterId, String name, int quantity, String notes,
-            ItemCategory category, double weight, Rarity rarity) {
+            ItemCategory category, ItemSubcategory subcategory,
+            double weight, Rarity rarity) {
         if (weight < 0) {
             throw new IllegalArgumentException("item weight cannot be negative");
         }
@@ -466,7 +472,13 @@ public class CharacterService {
         item.setName(name);
         item.setQuantity(Math.max(1, quantity));
         item.setNotes(notes);
-        item.setCategory(category == null ? ItemCategory.MISC : category);
+        ItemCategory finalCategory = category == null ? ItemCategory.MISC : category;
+        item.setCategory(finalCategory);
+        ItemSubcategory finalSubcategory = subcategory == null ? ItemSubcategory.NONE : subcategory;
+        if (finalCategory == ItemCategory.WEAPON && finalSubcategory == ItemSubcategory.NONE) {
+            finalSubcategory = ItemSubcategory.MAIN_HAND; // a weapon with no hand given is main-hand
+        }
+        item.setSubcategory(finalSubcategory);
         item.setWeight(weight);
         item.setRarity(rarity == null ? Rarity.COMMON : rarity);
         item.setCharacter(c);
@@ -475,23 +487,72 @@ public class CharacterService {
     }
 
     /*
-     * Which slots each equippable category may occupy. Everything else
-     * (CONSUMABLE, GEAR, TOOL, MISC) is backpack-only and cannot be
-     * equipped at all. ARMOR includes OFF_HAND so shields have a home;
-     * two-handed weapons blocking the off hand is a deferred rule, not
-     * an oversight — see SETUP.md.
-     * This is just a lookup table: "a WEAPON may go in MAIN_HAND or
-     * OFF_HAND", "an ARMOR piece may go in HEAD, CHEST, and so on".
-     * equipItem() below looks up the item's category in this table.
+     * SLOT_RULES: WHICH ITEMS FIT WHICH PAPER-DOLL SLOT
+     * --------------------------------------------------
+     * This is the one table that decides equipping, and it is the
+     * reason items have a subcategory as well as a category. A slot
+     * does not accept a category on its own: it accepts a PAIR, a
+     * category plus a subcategory. Read each line as a sentence:
+     * "The HEAD slot accepts ARMOR with subcategory HEAD, and GEAR
+     * with subcategory HEAD."
+     * That is exactly the helmet example: a helmet is GEAR + HEAD, so
+     * it fits HEAD. A rope is GEAR + NONE, so it does not fit anywhere.
+     * A longsword is WEAPON + MAIN_HAND, so it fits MAIN_HAND but not
+     * HEAD. A shield is ARMOR + SHIELD, so it fits OFF_HAND and
+     * nowhere else. A ring is TREASURE + RING, so it fits either ring
+     * slot. A holy symbol is TREASURE + NECK, so it fits NECK.
+     *
+     * HOW IT IS STORED: each line is a SlotFit, which is just a small
+     * pair of two values (a category and a subcategory) bundled
+     * together. A "record" in Java is a short way to make such a bundle
+     * with no boilerplate. The table itself maps each slot to the set
+     * of pairs it accepts. If a slot is not in the table at all, or
+     * the item's pair is not in that slot's set, equipItem() below
+     * rejects the equip. Two-handed weapons blocking the off hand is
+     * a deferred rule, not an oversight — see SETUP.md.
+     *
+     * The frontend mirrors this exact table (in inventory.js, as
+     * SLOT_RULES) so the slot picker only offers items that fit. The
+     * frontend copy is for display only: this table is the real rule,
+     * and the server enforces it even if a caller skips the UI.
      */
-    private static final Map<ItemCategory, Set<EquipmentSlot>> EQUIPPABLE_SLOTS = new EnumMap<>(Map.of(
-            ItemCategory.WEAPON, Set.of(EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND),
-            ItemCategory.ARMOR, Set.of(
-                    EquipmentSlot.HEAD, EquipmentSlot.SHOULDERS, EquipmentSlot.CHEST,
-                    EquipmentSlot.HANDS, EquipmentSlot.WAIST, EquipmentSlot.LEGS,
-                    EquipmentSlot.FEET, EquipmentSlot.OFF_HAND),
-            ItemCategory.TREASURE, Set.of(
-                    EquipmentSlot.NECK, EquipmentSlot.RING_1, EquipmentSlot.RING_2)));
+    private record SlotFit(ItemCategory category, ItemSubcategory subcategory) {
+    }
+
+    private static final Map<EquipmentSlot, Set<SlotFit>> SLOT_RULES = new EnumMap<>(Map.of(
+            EquipmentSlot.HEAD, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.HEAD),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.HEAD)),
+            EquipmentSlot.NECK, Set.of(
+                    new SlotFit(ItemCategory.TREASURE, ItemSubcategory.NECK)),
+            EquipmentSlot.SHOULDERS, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.SHOULDERS),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHOULDERS)),
+            EquipmentSlot.CHEST, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.CHEST),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.CHEST)),
+            EquipmentSlot.HANDS, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.HANDS),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.HANDS)),
+            EquipmentSlot.WAIST, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.WAIST),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.WAIST)),
+            EquipmentSlot.LEGS, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.LEGS),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.LEGS)),
+            EquipmentSlot.FEET, Set.of(
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.FEET),
+                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.FEET)),
+            EquipmentSlot.RING_1, Set.of(
+                    new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)),
+            EquipmentSlot.RING_2, Set.of(
+                    new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)),
+            EquipmentSlot.MAIN_HAND, Set.of(
+                    new SlotFit(ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND),
+                    new SlotFit(ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED)),
+            EquipmentSlot.OFF_HAND, Set.of(
+                    new SlotFit(ItemCategory.WEAPON, ItemSubcategory.OFF_HAND),
+                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.SHIELD))));
 
     /*
      * equipItem()
@@ -505,8 +566,12 @@ public class CharacterService {
      * This is the ownership check: only the item's owner (or the
      * DM) may equip it. We check BEFORE the slot rules below, so
      * an unauthorised caller learns nothing about the item.
-     * 3. Look up which slots this item's category is allowed in. If
-     * the requested slot is not allowed, reject it.
+     * 3. Build the item's pair (its category + its subcategory) and
+     * look it up in SLOT_RULES for the requested slot. If the pair
+     * is not in that slot's set, reject it with a message that
+     * names the pair and the slot, so the caller can see why.
+     * For example, GEAR + CHEST cannot go in HEAD, and WEAPON +
+     * MAIN_HAND cannot go in HEAD either.
      * 4. Clear the slot on any item already there, then set the slot
      * on this item. Return the whole updated character.
      */
@@ -514,10 +579,11 @@ public class CharacterService {
     public PlayerCharacter equipItem(Long itemId, EquipmentSlot slot) {
         InventoryItem item = findItem(itemId);
         requireAccess(item.getCharacter()); // only the item's owner (or the DM) may equip it
-        Set<EquipmentSlot> allowed = EQUIPPABLE_SLOTS.get(item.getCategory());
-        if (allowed == null || !allowed.contains(slot)) {
+        Set<SlotFit> allowed = SLOT_RULES.get(slot);
+        SlotFit fit = new SlotFit(item.getCategory(), item.getSubcategory());
+        if (allowed == null || !allowed.contains(fit)) {
             throw new IllegalArgumentException(
-                    "A " + item.getCategory() + " cannot go in the " + slot + " slot");
+                    "A " + item.getCategory() + " (" + item.getSubcategory() + ") cannot go in the " + slot + " slot");
         }
         PlayerCharacter c = item.getCharacter();
         c.getItems().stream()
