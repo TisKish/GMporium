@@ -493,12 +493,12 @@ public class CharacterService {
      * reason items have a subcategory as well as a category. A slot
      * does not accept a category on its own: it accepts a PAIR, a
      * category plus a subcategory. Read each line as a sentence:
-     * "The HEAD slot accepts ARMOR with subcategory HEAD, and GEAR
+     * "The HEAD slot accepts GEAR with subcategory HEAD, and GEAR
      * with subcategory HEAD."
      * That is exactly the helmet example: a helmet is GEAR + HEAD, so
      * it fits HEAD. A rope is GEAR + NONE, so it does not fit anywhere.
      * A longsword is WEAPON + MAIN_HAND, so it fits MAIN_HAND but not
-     * HEAD. A shield is ARMOR + SHIELD, so it fits OFF_HAND and
+     * HEAD. A shield is GEAR + SHIELD, so it fits OFF_HAND and
      * nowhere else. A ring is TREASURE + RING, so it fits either ring
      * slot. A holy symbol is TREASURE + NECK, so it fits NECK.
      *
@@ -519,40 +519,53 @@ public class CharacterService {
     private record SlotFit(ItemCategory category, ItemSubcategory subcategory) {
     }
 
-    private static final Map<EquipmentSlot, Set<SlotFit>> SLOT_RULES = new EnumMap<>(Map.of(
-            EquipmentSlot.HEAD, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.HEAD),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.HEAD)),
-            EquipmentSlot.NECK, Set.of(
-                    new SlotFit(ItemCategory.TREASURE, ItemSubcategory.NECK)),
-            EquipmentSlot.SHOULDERS, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.SHOULDERS),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHOULDERS)),
-            EquipmentSlot.CHEST, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.CHEST),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.CHEST)),
-            EquipmentSlot.HANDS, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.HANDS),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.HANDS)),
-            EquipmentSlot.WAIST, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.WAIST),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.WAIST)),
-            EquipmentSlot.LEGS, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.LEGS),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.LEGS)),
-            EquipmentSlot.FEET, Set.of(
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.FEET),
-                    new SlotFit(ItemCategory.GEAR, ItemSubcategory.FEET)),
-            EquipmentSlot.RING_1, Set.of(
-                    new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)),
-            EquipmentSlot.RING_2, Set.of(
-                    new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)),
-            EquipmentSlot.MAIN_HAND, Set.of(
-                    new SlotFit(ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND),
-                    new SlotFit(ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED)),
-            EquipmentSlot.OFF_HAND, Set.of(
-                    new SlotFit(ItemCategory.WEAPON, ItemSubcategory.OFF_HAND),
-                    new SlotFit(ItemCategory.ARMOR, ItemSubcategory.SHIELD))));
+    /*
+     * THE TABLE ITSELF, BUILT ONE LINE AT A TIME
+     * ------------------------------------------
+     * The table is an EnumMap: a map whose keys are enum values (here,
+     * the paper-doll slots). We build it in a static block, which is a
+     * block of code that runs once when the class first loads, before
+     * anything else uses the table. Each put() line adds one slot and
+     * the set of pairs that slot accepts.
+     *
+     * WHY NOT Map.of() HERE?
+     * -----------------------
+     * Map.of() looks like the shortcut for this, but Java only gives
+     * it versions that take up to 10 key-value pairs. This table has
+     * 12 slots, so Map.of() has no version that fits, and the compiler
+     * answers "no suitable method found for of(...)". The static block
+     * below has no such limit, so it works for any number of slots.
+     */
+    private static final Map<EquipmentSlot, Set<SlotFit>> SLOT_RULES = new EnumMap<>(EquipmentSlot.class);
+
+    static {
+        SLOT_RULES.put(EquipmentSlot.HEAD, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.HEAD)));
+        SLOT_RULES.put(EquipmentSlot.NECK, Set.of(
+                new SlotFit(ItemCategory.TREASURE, ItemSubcategory.NECK)));
+        SLOT_RULES.put(EquipmentSlot.SHOULDERS, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHOULDERS)));
+        SLOT_RULES.put(EquipmentSlot.CHEST, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.CHEST)));
+        SLOT_RULES.put(EquipmentSlot.HANDS, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.HANDS)));
+        SLOT_RULES.put(EquipmentSlot.WAIST, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.WAIST)));
+        SLOT_RULES.put(EquipmentSlot.LEGS, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.LEGS)));
+        SLOT_RULES.put(EquipmentSlot.FEET, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.FEET)));
+        SLOT_RULES.put(EquipmentSlot.RING_1, Set.of(
+                new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)));
+        SLOT_RULES.put(EquipmentSlot.RING_2, Set.of(
+                new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)));
+        SLOT_RULES.put(EquipmentSlot.MAIN_HAND, Set.of(
+                new SlotFit(ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND),
+                new SlotFit(ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED)));
+        SLOT_RULES.put(EquipmentSlot.OFF_HAND, Set.of(
+                new SlotFit(ItemCategory.WEAPON, ItemSubcategory.OFF_HAND),
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHIELD)));
+    }
 
     /*
      * equipItem()
@@ -626,7 +639,7 @@ public class CharacterService {
     public PlayerCharacter useItem(Long itemId) {
         InventoryItem item = findItem(itemId);
         requireAccess(item.getCharacter()); // only the item's owner (or the DM) may use it
-        if (item.getCategory() != ItemCategory.CONSUMABLE) {
+        if (item.getCategory() != ItemCategory.POTION) {
             throw new IllegalArgumentException("Only consumables can be used");
         }
         if (item.isEquipped()) {

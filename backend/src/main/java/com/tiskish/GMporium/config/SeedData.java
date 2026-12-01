@@ -113,8 +113,7 @@ public class SeedData implements CommandLineRunner {
                 EquipmentSlot.OFF_HAND);
         addItem(uri, "Holy Symbol", 1, "Spellcasting focus", ItemCategory.TREASURE, ItemSubcategory.NECK, 1,
                 Rarity.COMMON, EquipmentSlot.NECK);
-        addItem(uri, "Healing Potion", 2, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                null);
+        addItem(uri, "Healing Potion", 2, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null);
 
         /*
          * ETSUKO (owner login "etsuko")
@@ -149,7 +148,7 @@ public class SeedData implements CommandLineRunner {
          * ---------------------------
          * Druid / Warlock. Her Quarterstaff is WEAPON + TWO_HANDED, so
          * it fits the main-hand slot (two-handed weapons go there for
-         * now). Her Leather GEAR is GEAR + CHEST. Her herbalism kit
+         * now). Her Leather Armor is GEAR + CHEST. Her herbalism kit
          * is TOOL + NONE, so it is backpack only.
          */
         PlayerCharacter jelly = character("Jelly", "Satyr", "Circle of Roses Druid / Pact of the Old Wood Warlock",

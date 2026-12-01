@@ -11,15 +11,15 @@ package com.tiskish.GMporium.model;
  * The category alone is too broad to decide a slot. For example, the
  * category GEAR covers a helmet, a rope, and a set of thieves' tools,
  * but only the helmet belongs on your head. So every item has both:
- *   - category: the big group (WEAPON, ARMOR, GEAR, TREASURE, ...).
+ *   - category: the big group (WEAPON, GEAR, GEAR, TREASURE, ...).
  *     This is what the inventory grid sorts items by.
  *   - subcategory: the finer kind inside that group, which is what
  *     the equipment slots check. A helmet is GEAR with subcategory
- *     HEAD. A shield is ARMOR with subcategory SHIELD. A ring is
+ *     HEAD. A shield is GEAR with subcategory SHIELD. A ring is
  *     TREASURE with subcategory RING.
  *
  * A slot only accepts a matching PAIR. The head slot accepts
- * (GEAR, HEAD) and (ARMOR, HEAD), but not (GEAR, CHEST) and not
+ * (GEAR, HEAD) and (GEAR, HEAD), but not (GEAR, CHEST) and not
  * (WEAPON, HEAD). The full list of accepted pairs lives in
  * CharacterService, in a table called SLOT_RULES. This file only
  * lists the possible subcategory values.
@@ -30,7 +30,7 @@ package com.tiskish.GMporium.model;
  *   and tools are NONE. They live in the backpack and are never worn.
  * - HEAD, SHOULDERS, CHEST, HANDS, WAIST, LEGS, FEET: body slots.
  *   An item with one of these fits the slot of the same name, as long
- *   as its category is also allowed there (ARMOR or GEAR).
+ *   as its category is also allowed there (GEAR or GEAR).
  * - NECK: fits the neck slot, for TREASURE items like a holy symbol.
  * - RING: fits either ring slot, for TREASURE items like rings.
  * - MAIN_HAND, OFF_HAND: fits the matching hand, for WEAPON items.
@@ -39,7 +39,7 @@ package com.tiskish.GMporium.model;
  * - TWO_HANDED: a weapon held in both hands, like a quarterstaff or
  *   a longbow. It fits the main-hand slot. (Blocking the off hand at
  *   the same time is a deferred rule, not an oversight: see SETUP.md.)
- * - SHIELD: fits the off-hand slot, for ARMOR items like a shield.
+ * - SHIELD: fits the off-hand slot, for GEAR items like a shield.
  *
  * DEFAULT: when an item is created without a subcategory, the service
  * stores NONE, except for a WEAPON with no subcategory, which becomes

@@ -54,7 +54,7 @@ public class InventoryItem {
      * -----------------------------------------------
      * This is what decides which paper-doll slot the item can go into,
      * together with the category above. A helmet is GEAR + HEAD, a
-     * shield is ARMOR + SHIELD, a ring is TREASURE + RING. Items that
+     * shield is GEAR + SHIELD, a ring is TREASURE + RING. Items that
      * are never worn (potions, rope) are NONE. The full list of values
      * is in ItemSubcategory.java, and the list of which (category,
      * subcategory) pairs each slot accepts is in CharacterService
