@@ -164,8 +164,29 @@ export default function App() {
         </IonHeader>
         <IonContent>
           <div className="app">
-            {selected && (
+            {/*
+              WHAT THIS BLOCK DOES, IN PLAIN ENGLISH
+              --------------------------------------
+              After login, `characters` holds only the sheets this user is
+              allowed to see. The backend already filtered the list: the DM
+              gets the whole party, a player gets only their own character.
+              So this block does NOT decide who sees what. It only decides
+              what to show on screen for the list it was given.
+              - If a character is selected, show that character's sheet.
+              - If the list is empty, no sheet was assigned to this login
+                yet. Show a plain message instead of a blank screen, so
+                the player knows to ask the DM to assign them a character
+                (the DM sets ownerUsername to the player's login name).
+              This empty message is also a useful clue while debugging:
+              if you log in as a player and see it, the character exists
+              but its ownerUsername does not match your login name.
+            */}
+            {selected ? (
               <CharacterSheet character={selected} onChange={handleChange} />
+            ) : (
+              <p className="muted">
+                No character assigned yet. Ask the DM to assign you a character.
+              </p>
             )}
           </div>
         </IonContent>

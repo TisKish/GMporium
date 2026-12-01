@@ -9,32 +9,106 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
-/**
- * Thin by design: parse the HTTP request, call the service, return the
- * result. No business logic here — that's what makes the service testable
- * without HTTP.
+/*
+ * WHAT THIS FILE DOES, IN PLAIN ENGLISH
+ * --------------------------------------
+ * This is a "controller". Think of it as the front desk of the backend:
+ * it receives a web request (for example, "show me all characters" or
+ * "Uri takes 8 damage"), passes it to CharacterService (the brains, in
+ * service/CharacterService.java), and sends the answer back.
+ *
+ * This file is THIN on purpose: it contains no game rules and no
+ * database code. All of that lives in the service. That split is what
+ * makes the service easy to test without starting a web server.
+ *
+ * WHERE THE PER-PLAYER RULES LIVE
+ * -------------------------------
+ * The rule "a player only sees their own character" is enforced in
+ * CharacterService, not here. That matters, because the service is the
+ * one place every request passes through, so the check cannot be
+ * skipped by calling a different web address. The one thing this file
+ * does for that rule is in list() below: it asks the service for the
+ * characters the CURRENT user may see, instead of asking for everyone.
+ * Every other method here gets its check for free, because the service
+ * methods they call (findById, applyDamage, and so on) check ownership
+ * before they do anything.
  */
+
 @RestController
 @RequestMapping("/api/characters")
 public class CharacterController {
 
+    /*
+     * THE SERVICE WE DELEGATE TO
+     * ---------------------------
+     * Spring hands us one CharacterService when this controller is
+     * created (constructor injection). Every method below calls it.
+     * We never talk to the database directly from this file.
+     */
     private final CharacterService service;
 
+    /*
+     * THE CONSTRUCTOR
+     * ---------------
+     * Spring calls this once at startup and passes in the service.
+     * We store it in the field above so the methods below can use it.
+     */
     public CharacterController(CharacterService service) {
         this.service = service;
     }
 
+    /*
+     * list() — GET /api/characters
+     * ----------------------------
+     * Show the list of characters on the login screen.
+     * This is the ONLY list method, and it is filtered by who is asking:
+     * - The DM (login "dm") gets the whole party, all four characters.
+     * - A player (login "jelly", for example) gets only the characters
+     * they own. For Jelly that is just Jelly's sheet.
+     * How? We call service.findVisibleToCurrentUser(). That method looks
+     * at who is logged in (Spring Security already knows), and returns
+     * either everyone (DM) or only the caller's own characters (player).
+     * The old code called service.findAll() here, which returned every
+     * character to every player. That one line was the whole leak.
+     * The frontend needs no change for this to work: App.jsx simply
+     * shows whatever list this endpoint returns.
+     */
     @GetMapping
     public List<PlayerCharacter> list() {
-        return service.findAll();
+        return service.findVisibleToCurrentUser();
     }
 
+    /*
+     * get() — GET /api/characters/{id}
+     * --------------------------------
+     * Show ONE character by its id number (for example, /api/characters/2).
+     * The service's findById() loads the character AND checks ownership:
+     * a player asking for someone else's id gets a 403 (Forbidden)
+     * instead of that character. The DM gets any character.
+     */
     @GetMapping("/{id}")
     public PlayerCharacter get(@PathVariable("id") Long id) {
         return service.findById(id);
     }
 
-    /** Only the DM creates characters (players get theirs from the DM). */
+    /*
+     * create() — POST /api/characters
+     * -------------------------------
+     * Create a brand-new character. Only the DM may do this, which is
+     * what @PreAuthorize("hasRole('DM')") means: Spring checks the
+     * caller's role before this method even runs, and a player gets a
+     * 403. Players get their character from the DM, they do not create
+     * their own.
+     * 
+     * @Valid means "check the request body against the validation rules
+     * on PlayerCharacter first" (for example, the name must not be blank).
+     * 
+     * @ResponseStatus(CREATED) means a successful create answers with
+     * HTTP 201 instead of the usual 200.
+     * IMPORTANT FOR THE DM: set ownerUsername on the new character to
+     * the player's login name (for example "jelly"). If you leave it
+     * blank, no player will ever see that character.
+     */
     @PreAuthorize("hasRole('DM')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -42,6 +116,14 @@ public class CharacterController {
         return service.create(character);
     }
 
+    /*
+     * delete() — DELETE /api/characters/{id}
+     * --------------------------------------
+     * Delete a character. DM only, same @PreAuthorize rule as create().
+     * The service also checks ownership when it loads the character, so
+     * this is protected twice. @ResponseStatus(NO_CONTENT) means a
+     * successful delete answers with HTTP 204 and no body at all.
+     */
     @PreAuthorize("hasRole('DM')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -49,23 +131,54 @@ public class CharacterController {
         service.delete(id);
     }
 
+    /*
+     * damage() — POST /api/characters/{id}/damage
+     * -------------------------------------------
+     * Take damage: send {"amount": 8} in the request body and the
+     * character loses 8 HP (never below 0). The service checks ownership
+     * first, so a player cannot damage someone else's character.
+     * Returns the updated character, so the frontend can swap it straight
+     * into the screen without asking for the list again.
+     */
     @PostMapping("/{id}/damage")
     public PlayerCharacter damage(@PathVariable("id") Long id,
             @Valid @RequestBody Requests.DamageRequest body) {
         return service.applyDamage(id, body.amount());
     }
 
+    /*
+     * heal() — POST /api/characters/{id}/heal
+     * ---------------------------------------
+     * Heal: send {"amount": 5} and the character gains 5 HP (never above
+     * their maximum). Same ownership check as damage(), inside the service.
+     * Returns the updated character.
+     */
     @PostMapping("/{id}/heal")
     public PlayerCharacter heal(@PathVariable("id") Long id,
             @Valid @RequestBody Requests.HealRequest body) {
         return service.applyHeal(id, body.amount());
     }
 
+    /*
+     * longRest() — POST /api/characters/{id}/long-rest
+     * ------------------------------------------------
+     * A long rest: full HP, and every tracked resource refills to its
+     * maximum. Same ownership check as damage(), inside the service.
+     * Returns the updated character.
+     */
     @PostMapping("/{id}/long-rest")
     public PlayerCharacter longRest(@PathVariable("id") Long id) {
         return service.longRest(id);
     }
 
+    /*
+     * addResource() — POST /api/characters/{id}/resources
+     * ---------------------------------------------------
+     * Add a new tracked resource to a character, for example "Spell
+     * Slots" with a maximum of 2. The new resource starts full.
+     * Same ownership check as damage(), inside the service.
+     * Returns just the new resource (not the whole character).
+     */
     @PostMapping("/{id}/resources")
     @ResponseStatus(HttpStatus.CREATED)
     public TrackedResource addResource(@PathVariable("id") Long id,
@@ -73,9 +186,13 @@ public class CharacterController {
         return service.addResource(id, body.name(), body.max());
     }
 
-    /**
-     * Like every other mutation in this app, returns the updated character
-     * (not just the new item) so the UI can swap it straight in.
+    /*
+     * addItem() — POST /api/characters/{id}/items
+     * -------------------------------------------
+     * Add a new inventory item to a character's backpack.
+     * Like every other mutation in this app, it returns the updated
+     * character (not just the new item) so the UI can swap it straight
+     * in. Same ownership check as damage(), inside the service.
      */
     @PostMapping("/{id}/items")
     @ResponseStatus(HttpStatus.CREATED)

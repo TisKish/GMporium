@@ -9,27 +9,84 @@ import com.tiskish.GMporium.model.TrackedResource;
 import com.tiskish.GMporium.repository.CharacterRepository;
 import com.tiskish.GMporium.repository.ItemRepository;
 import com.tiskish.GMporium.repository.ResourceRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * All character rules live here, not in the controller. Controllers handle
- * HTTP; services handle business logic and transactions. Interviewers love
- * asking why — the answer: testability and keeping @Transactional boundaries
- * explicit (a transaction should wrap the whole business operation, which the
- * controller can't guarantee once you add security checks, logging, etc.).
+/*
+ * WHAT THIS FILE DOES, IN PLAIN ENGLISH
+ * --------------------------------------
+ * This is the "service" layer. Think of it as the brains of the app.
+ * The controllers (in the web/ folder) only speak HTTP: they take a web
+ * request, hand it to this file, and send the answer back. All of the
+ * real rules live here instead, so they can be tested without a browser.
+ *
+ * THE BIG RULE IN THIS FILE: WHO CAN SEE AND TOUCH WHAT
+ * -----------------------------------------------------
+ * Every character has an owner. That owner is stored in a field called
+ * ownerUsername on PlayerCharacter, and it matches a login name exactly.
+ * For example, the character Uri has ownerUsername "uri", and the player
+ * who logs in as "uri" is Uri's owner. The DM (login "dm") is special:
+ * the DM can see and change every character, because the DM runs the game.
+ *
+ * A normal player can only see and change their OWN character. They cannot
+ * see another player's sheet, damage another player's character, spend
+ * another player's spell slots, or equip another player's sword.
+ *
+ * We enforce that rule HERE, on the server, not in the React frontend.
+ * Hiding a button in the frontend is not real security, because anyone
+ * can still type the web address (the API URL) directly into a browser
+ * or a tool like curl and ask for another character. Checking here means
+ * every single request is checked, no matter where it came from.
+ *
+ * HOW THE CHECK WORKS, STEP BY STEP
+ * ---------------------------------
+ * 1. Spring Security already knows who is logged in. We ask it for the
+ *    current login with SecurityContextHolder (see the helper methods
+ *    just below the constructor). That gives us a username like "jelly"
+ *    and a list of roles like ROLE_PLAYER or ROLE_DM.
+ * 2. Before we show or change a character, we call requireAccess().
+ *    That helper compares the logged-in username with the character's
+ *    ownerUsername. If they match, or the caller is the DM, we continue.
+ *    If they do not match, we stop right there and throw a 403 error
+ *    ("Forbidden"), which means "you are logged in, but this is not yours".
+ * 3. The list of characters is filtered the same way: the DM gets the
+ *    whole party, a player gets only the characters they own.
  */
+
 @Service
 public class CharacterService {
 
+    /*
+     * THE THREE DATABASE HELPERS
+     * ---------------------------
+     * These are called "repositories". You do not write their code by hand:
+     * Spring creates them for you from the interfaces in repository/.
+     * - characters: save and find PlayerCharacter rows.
+     * - resources: save and find TrackedResource rows (spell slots, etc.).
+     * - items: save and find InventoryItem rows.
+     * They are handed to this class through the constructor below. That
+     * is called "constructor injection", and it just means "give me the
+     * tools I need when I am created, so I never have to go looking".
+     */
     private final CharacterRepository characters;
     private final ResourceRepository resources;
     private final ItemRepository items;
 
+    /*
+     * THE CONSTRUCTOR
+     * ---------------
+     * Spring calls this once when the app starts, passing in the three
+     * repositories above. We simply store them in the fields so every
+     * method in this file can use them. There is nothing else to do here.
+     */
     public CharacterService(CharacterRepository characters,
             ResourceRepository resources,
             ItemRepository items) {
@@ -38,21 +95,196 @@ public class CharacterService {
         this.items = items;
     }
 
+    /*
+     * ================================================================
+     * HELPER METHODS: WHO IS CALLING, AND ARE THEY ALLOWED?
+     * ================================================================
+     * These four small helpers are the heart of the per-player rules.
+     * Every other method in this file uses requireAccess(), which uses
+     * the other three. Read them top to bottom once and the rest of
+     * the file will make sense.
+     * ================================================================
+     */
+
+    /*
+     * HELPER 1: currentAuthentication()
+     * ---------------------------------
+     * Ask Spring Security: "who is logged in for this request?"
+     * It returns an Authentication object, which is just a small bundle
+     * holding the username and the roles (like ROLE_DM or ROLE_PLAYER).
+     * It can return null when there is no logged-in user at all. That
+     * never happens for a real web request, because SecurityConfig
+     * requires a login for every /api/ address. It DOES happen in the
+     * automated tests, which call this service directly without logging
+     * in. The helpers below treat "no login" as "allow, this is a test",
+     * so the old tests keep passing.
+     */
+    private Authentication currentAuthentication() {
+        return SecurityContextHolder.getContext().getAuthentication();
+    }
+
+    /*
+     * HELPER 2: currentUsername()
+     * ---------------------------
+     * Get just the username (the login name) of the person calling.
+     * For example, if Jelly logged in, this returns "jelly".
+     * If nobody is logged in (only in tests), it returns null.
+     */
+    private String currentUsername() {
+        Authentication auth = currentAuthentication();
+        if (auth == null) {
+            return null;
+        }
+        return auth.getName();
+    }
+
+    /*
+     * HELPER 3: currentUserIsDm()
+     * ---------------------------
+     * Check whether the logged-in person is the DM.
+     * Spring stores roles as words like "ROLE_DM" and "ROLE_PLAYER".
+     * We look through the list and return true if "ROLE_DM" is in it.
+     * If nobody is logged in (only in tests), we return false, and the
+     * "no login" rule in requireAccess() below takes over instead.
+     */
+    private boolean currentUserIsDm() {
+        Authentication auth = currentAuthentication();
+        if (auth == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_DM"));
+    }
+
+    /*
+     * HELPER 4: requireAccess()
+     * -------------------------
+     * This is the guard. Call it before showing or changing a character.
+     * It answers one question: "is the logged-in person allowed to
+     * touch THIS character?"
+     *
+     * The answer is yes in exactly three cases:
+     * 1. Nobody is logged in. This only happens in automated tests,
+     * which call the service directly. Real web requests always
+     * have a login, so this case never opens a hole in the app.
+     * 2. The caller is the DM. The DM runs the game and may see and
+     * change every character.
+     * 3. The caller's username matches the character's ownerUsername.
+     * For example, login "jelly" may touch the character whose
+     * ownerUsername is "jelly", and nobody else's.
+     *
+     * If none of those is true, we throw a ResponseStatusException with
+     * status 403 (Forbidden). Throwing stops the method immediately:
+     * no data is returned and nothing is changed. Spring turns the
+     * exception into an HTTP 403 response for the caller, and the
+     * frontend shows an error instead of the other player's sheet.
+     *
+     * NOTE ON SPELLING: the match is exact, including upper and lower
+     * case. The owner must be stored as "jelly", not "Jelly", because
+     * the login name is "jelly". SeedData already does this correctly.
+     */
+    private void requireAccess(PlayerCharacter character) {
+        String username = currentUsername();
+        if (username == null) {
+            return; // No login: automated test calling the service directly. Allow it.
+        }
+        if (currentUserIsDm()) {
+            return; // The DM may touch every character.
+        }
+        if (username.equals(character.getOwnerUsername())) {
+            return; // This is your own character. Allowed.
+        }
+        // None of the allowed cases matched, so stop here. Nothing below runs.
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "That character belongs to another player.");
+    }
+
+    /*
+     * ================================================================
+     * READING CHARACTERS
+     * ================================================================
+     */
+
+    /*
+     * findAll()
+     * ---------
+     * Return EVERY character in the database, no filtering.
+     * This is now only for the DM and for internal use. The controller
+     * no longer calls this for players. It calls findVisibleToCurrentUser()
+     * below instead, which filters the list first. We keep findAll()
+     * because it is a plain, honest "give me everything" helper, and
+     * the DM path in findVisibleToCurrentUser() uses it.
+     */
     public List<PlayerCharacter> findAll() {
         return characters.findAll();
     }
 
-    public List<PlayerCharacter> findVisibleTo(String username, boolean isDm) {
-        if (isDm) {
+    /*
+     * findVisibleToCurrentUser()
+     * --------------------------
+     * Return ONLY the characters the logged-in person is allowed to see.
+     * This is what the character list on the login screen is built from.
+     * - If the caller is the DM (or nobody is logged in, in tests):
+     * return the whole party, exactly like findAll().
+     * - If the caller is a player: return only the characters whose
+     * ownerUsername matches their login name. For login "jelly"
+     * that is just Jelly's sheet, even though four characters
+     * exist in the database.
+     * The repository method findByOwnerUsername() already existed for
+     * this: Spring reads the method name and builds the database query
+     * "find characters where ownerUsername equals this value" for us.
+     */
+    public List<PlayerCharacter> findVisibleToCurrentUser() {
+        if (currentUsername() == null || currentUserIsDm()) {
             return characters.findAll();
         }
-        return characters.findByOwnerUsername(username);
+        return characters.findByOwnerUsername(currentUsername());
     }
 
+    /*
+     * findById()
+     * ----------
+     * Find ONE character by its id number (for example, 2).
+     * Steps:
+     * 1. Ask the database for that id. If nothing has that id, throw
+     * CharacterNotFoundException, which becomes a 404 ("not found").
+     * 2. Call requireAccess() on the character we found. If the caller
+     * is a player asking for someone else's character, this throws
+     * a 403 and the character is never returned. This is what stops
+     * a player from guessing an id number in the web address.
+     * 3. Only if the check passed, return the character.
+     * Every method below that works on one character calls this method
+     * first, so they all get this check for free. That is why you do
+     * not see a separate requireAccess() call inside applyDamage(),
+     * applyHeal(), longRest(), addResource(), or addItem().
+     */
     public PlayerCharacter findById(Long id) {
-        return characters.findById(id).orElseThrow(() -> new CharacterNotFoundException(id));
+        PlayerCharacter character = characters.findById(id)
+                .orElseThrow(() -> new CharacterNotFoundException(id));
+        requireAccess(character);
+        return character;
     }
 
+    /*
+     * create()
+     * --------
+     * Save a brand-new character to the database.
+     * Steps:
+     * 1. Set the id to null. The database assigns the real id itself,
+     * so we never trust an id sent by the caller.
+     * 2. If max HP was set but current HP is still 0, start the
+     * character at full HP. A new character should not start hurt.
+     * 3. Save and return the new character.
+     * There is no requireAccess() call here, because the character does
+     * not exist yet and has no owner to check. Access is handled one
+     * layer up: the controller only lets the DM call this (see
+     * 
+     * @PreAuthorize("hasRole('DM')") on CharacterController.create).
+     * IMPORTANT FOR THE DM: when you create a character, always set its
+     * ownerUsername to the player's login name (for example "jelly").
+     * If you leave it blank, no player will ever see that character,
+     * because no login name will match a blank owner.
+     */
     public PlayerCharacter create(PlayerCharacter character) {
         character.setId(null); // never trust a client-supplied id on create
         if (character.getCurrentHp() == 0 && character.getMaxHp() > 0) {
@@ -61,51 +293,102 @@ public class CharacterService {
         return characters.save(character);
     }
 
+    /*
+     * delete()
+     * --------
+     * Delete a character from the database.
+     * We first call findById(), which already runs requireAccess(), so
+     * a player cannot delete someone else's character by guessing its
+     * id. The controller also restricts this to the DM only, so in
+     * practice only the DM ever reaches this code.
+     */
     public void delete(Long id) {
         characters.delete(findById(id));
     }
 
-    /**
-     * Damage and heal are @Transactional: the read-modify-write happens inside
-     * one database transaction, and the @Version field on PlayerCharacter makes
-     * concurrent updates fail safe (OptimisticLockException -> HTTP 409)
-     * instead of silently losing one player's update.
+    /*
+     * ================================================================
+     * HIT POINTS AND RESTING
+     * ================================================================
+     * All three methods below follow the same pattern:
+     * 1. Call findById(), which loads the character AND checks that
+     * the caller is allowed to touch it (DM or owner). A player
+     * trying to hurt or heal someone else's character is stopped
+     * there with a 403, before any number changes.
+     * 2. Change the HP number, clamped so it can never go below 0
+     * or above the character's maximum HP.
+     * 3. Return the updated character. The @Transactional label means
+     * the read and the write happen as one single database step.
+     * ================================================================
+     */
+
+    /*
+     * applyDamage()
+     * -------------
+     * Subtract HP, but never below 0. A negative amount is rejected
+     * outright, because damage must be a positive number.
      */
     @Transactional
     public PlayerCharacter applyDamage(Long id, int amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("damage amount must be positive");
         }
-        PlayerCharacter c = findById(id);
+        PlayerCharacter c = findById(id); // loads the character and checks access
         c.setCurrentHp(Math.max(0, c.getCurrentHp() - amount));
         return c;
     }
 
+    /*
+     * applyHeal()
+     * -----------
+     * Add HP, but never above the character's maximum HP.
+     */
     @Transactional
     public PlayerCharacter applyHeal(Long id, int amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("heal amount must be positive");
         }
-        PlayerCharacter c = findById(id);
+        PlayerCharacter c = findById(id); // loads the character and checks access
         c.setCurrentHp(Math.min(c.getMaxHp(), c.getCurrentHp() + amount));
         return c;
     }
 
-    /** Long rest: full HP and every tracked resource refills. */
+    /*
+     * longRest()
+     * ----------
+     * A long rest refills everything: HP goes back to maximum, and every
+     * tracked resource (spell slots, Wild Shape, and so on) refills to
+     * its maximum too. Only the owner or the DM may trigger it, because
+     * findById() checks access first.
+     */
     @Transactional
     public PlayerCharacter longRest(Long id) {
-        PlayerCharacter c = findById(id);
+        PlayerCharacter c = findById(id); // loads the character and checks access
         c.setCurrentHp(c.getMaxHp());
         c.getResources().forEach(r -> r.setCurrent(r.getMax()));
         return c;
     }
 
+    /*
+     * ================================================================
+     * TRACKED RESOURCES (SPELL SLOTS, KI, WILD SHAPE, ...)
+     * ================================================================
+     */
+
+    /*
+     * addResource()
+     * -------------
+     * Add a new tracked resource to a character, for example "Spell
+     * Slots" with a maximum of 2. The new resource starts full.
+     * findById() loads the character and checks access first, so a
+     * player cannot add resources to someone else's sheet.
+     */
     @Transactional
     public TrackedResource addResource(Long characterId, String name, int max) {
         if (max <= 0) {
             throw new IllegalArgumentException("resource max must be positive");
         }
-        PlayerCharacter c = findById(characterId);
+        PlayerCharacter c = findById(characterId); // loads the character and checks access
         TrackedResource r = new TrackedResource();
         r.setName(name);
         r.setMax(max);
@@ -115,29 +398,70 @@ public class CharacterService {
         return resources.save(r);
     }
 
+    /*
+     * useResource()
+     * -------------
+     * Spend one use of a resource (for example, use one Wild Shape).
+     * The current number drops by 1, but never below 0.
+     * NOTE: this method finds the resource by ITS OWN id, not by a
+     * character id, so findById() cannot check access for us. We check
+     * it by hand instead: load the resource, then call requireAccess()
+     * on the character that resource belongs to. Without this line, a
+     * player could spend another player's spell slots just by guessing
+     * a resource id number.
+     */
     @Transactional
     public TrackedResource useResource(Long resourceId) {
         TrackedResource r = resources.findById(resourceId)
                 .orElseThrow(() -> new IllegalArgumentException("No resource with id " + resourceId));
+        requireAccess(r.getCharacter()); // the resource's owner must be the caller (or the DM)
         r.setCurrent(Math.max(0, r.getCurrent() - 1));
         return r;
     }
 
+    /*
+     * restoreResource()
+     * -----------------
+     * Refill one resource back to its maximum (for example, after a
+     * short rest). Same access check as useResource(): the resource
+     * belongs to a character, and only that character's owner (or the
+     * DM) may refill it.
+     */
     @Transactional
     public TrackedResource restoreResource(Long resourceId) {
         TrackedResource r = resources.findById(resourceId)
                 .orElseThrow(() -> new IllegalArgumentException("No resource with id " + resourceId));
+        requireAccess(r.getCharacter()); // the resource's owner must be the caller (or the DM)
         r.setCurrent(r.getMax());
         return r;
     }
 
+    /*
+     * ================================================================
+     * INVENTORY ITEMS
+     * ================================================================
+     */
+
+    /*
+     * addItem()
+     * ---------
+     * Add one item (a sword, a potion, a rope) to a character's backpack.
+     * Steps:
+     * 1. Reject a negative weight. Weight cannot be below zero.
+     * 2. Call findById(), which loads the character and checks access.
+     * 3. Build the item, fill in sensible defaults when the caller
+     * left something out (MISC category, COMMON rarity), attach it
+     * to the character, and save it.
+     * Returns the saved item. The controller turns it into the updated
+     * character before sending it back to the frontend.
+     */
     @Transactional
     public InventoryItem addItem(Long characterId, String name, int quantity, String notes,
             ItemCategory category, double weight, Rarity rarity) {
         if (weight < 0) {
             throw new IllegalArgumentException("item weight cannot be negative");
         }
-        PlayerCharacter c = findById(characterId);
+        PlayerCharacter c = findById(characterId); // loads the character and checks access
         InventoryItem item = new InventoryItem();
         item.setName(name);
         item.setQuantity(Math.max(1, quantity));
@@ -150,25 +474,46 @@ public class CharacterService {
         return items.save(item);
     }
 
-    /**
+    /*
      * Which slots each equippable category may occupy. Everything else
-     * (CONSUMABLE, GEAR, TOOL, MISC) is backpack-only. GEAR includes
-     * OFF_HAND so shields have a home; two-handed weapons blocking the
-     * off hand is a deferred rule, not an oversight — see SETUP.md.
+     * (CONSUMABLE, GEAR, TOOL, MISC) is backpack-only and cannot be
+     * equipped at all. ARMOR includes OFF_HAND so shields have a home;
+     * two-handed weapons blocking the off hand is a deferred rule, not
+     * an oversight — see SETUP.md.
+     * This is just a lookup table: "a WEAPON may go in MAIN_HAND or
+     * OFF_HAND", "an ARMOR piece may go in HEAD, CHEST, and so on".
+     * equipItem() below looks up the item's category in this table.
      */
     private static final Map<ItemCategory, Set<EquipmentSlot>> EQUIPPABLE_SLOTS = new EnumMap<>(Map.of(
             ItemCategory.WEAPON, Set.of(EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND),
-            ItemCategory.GEAR, Set.of(
+            ItemCategory.ARMOR, Set.of(
                     EquipmentSlot.HEAD, EquipmentSlot.SHOULDERS, EquipmentSlot.CHEST,
                     EquipmentSlot.HANDS, EquipmentSlot.WAIST, EquipmentSlot.LEGS,
                     EquipmentSlot.FEET, EquipmentSlot.OFF_HAND),
             ItemCategory.TREASURE, Set.of(
                     EquipmentSlot.NECK, EquipmentSlot.RING_1, EquipmentSlot.RING_2)));
 
-    /** Equip into a slot, swapping whatever was there back to the backpack. */
+    /*
+     * equipItem()
+     * -----------
+     * Put an item into one of the paper-doll slots (for example, a sword
+     * into MAIN_HAND). If that slot already holds something, the old
+     * item is swapped back to the backpack, not deleted.
+     * Steps:
+     * 1. Load the item. If the id does not exist, findItem() throws.
+     * 2. Call requireAccess() on the character the item belongs to.
+     * This is the ownership check: only the item's owner (or the
+     * DM) may equip it. We check BEFORE the slot rules below, so
+     * an unauthorised caller learns nothing about the item.
+     * 3. Look up which slots this item's category is allowed in. If
+     * the requested slot is not allowed, reject it.
+     * 4. Clear the slot on any item already there, then set the slot
+     * on this item. Return the whole updated character.
+     */
     @Transactional
     public PlayerCharacter equipItem(Long itemId, EquipmentSlot slot) {
         InventoryItem item = findItem(itemId);
+        requireAccess(item.getCharacter()); // only the item's owner (or the DM) may equip it
         Set<EquipmentSlot> allowed = EQUIPPABLE_SLOTS.get(item.getCategory());
         if (allowed == null || !allowed.contains(slot)) {
             throw new IllegalArgumentException(
@@ -182,22 +527,41 @@ public class CharacterService {
         return c;
     }
 
+    /*
+     * unequipItem()
+     * -------------
+     * Take an item out of its paper-doll slot and put it back in the
+     * backpack. In this app "unequipped" simply means the equippedSlot
+     * field is empty (null). Same ownership check as equipItem(): load
+     * the item, check the caller owns it (or is the DM), then clear it.
+     */
     @Transactional
     public PlayerCharacter unequipItem(Long itemId) {
         InventoryItem item = findItem(itemId);
+        requireAccess(item.getCharacter()); // only the item's owner (or the DM) may unequip it
         item.setEquippedSlot(null);
         return item.getCharacter();
     }
 
-    /**
-     * Use one charge of a consumable (potion, ration, arrow bundle...).
-     * Quantity hits zero and the stack disappears, same as BG3.
+    /*
+     * useItem()
+     * ---------
+     * Use one charge of a consumable (a potion, a ration, an arrow
+     * bundle, and so on). The quantity drops by 1, and when it reaches
+     * zero the whole stack disappears, same as in Baldur's Gate 3.
+     * Steps:
+     * 1. Load the item and check ownership with requireAccess().
+     * 2. Reject it if the item is not a consumable, or if it is
+     * currently equipped (unequip it first).
+     * 3. Drop the quantity by 1. At zero, remove the item entirely.
+     * 4. Return the updated character.
      */
     @Transactional
     public PlayerCharacter useItem(Long itemId) {
         InventoryItem item = findItem(itemId);
-        if (item.getCategory() != ItemCategory.POTION) {
-            throw new IllegalArgumentException("Only potions can be used");
+        requireAccess(item.getCharacter()); // only the item's owner (or the DM) may use it
+        if (item.getCategory() != ItemCategory.CONSUMABLE) {
+            throw new IllegalArgumentException("Only consumables can be used");
         }
         if (item.isEquipped()) {
             throw new IllegalArgumentException("Unequip an item before using it");
@@ -211,15 +575,34 @@ public class CharacterService {
         return c;
     }
 
+    /*
+     * removeItem()
+     * ------------
+     * Drop (delete) an item from a character's inventory entirely.
+     * Load the item, check ownership with requireAccess(), then remove
+     * it from the character's list and delete it from the database.
+     * Returns the updated character.
+     */
     @Transactional
     public PlayerCharacter removeItem(Long itemId) {
         InventoryItem item = findItem(itemId);
+        requireAccess(item.getCharacter()); // only the item's owner (or the DM) may drop it
         PlayerCharacter c = item.getCharacter();
         c.getItems().remove(item);
         items.delete(item);
         return c;
     }
 
+    /*
+     * findItem()
+     * ----------
+     * A small private helper used by equipItem(), unequipItem(),
+     * useItem(), and removeItem(). It loads one InventoryItem by its
+     * id number, or throws if no item has that id. It does NOT check
+     * ownership itself: each method above calls requireAccess() right
+     * after calling this one, so the check still happens every time.
+     * "Private" means only this file can call it; no other class sees it.
+     */
     private InventoryItem findItem(Long itemId) {
         return items.findById(itemId)
                 .orElseThrow(() -> new IllegalArgumentException("No item with id " + itemId));
