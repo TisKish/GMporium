@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# GMporium's database: PostgreSQL 16, running in Docker.
+# ---------------------------------------------------------------------------
+# WHAT THIS FILE DOES, IN PLAIN ENGLISH
+# --------------------------------------
+# Docker Compose reads this file and starts one container: a Postgres
+# database named "gmporium". The backend (which runs on your PC, not in
+# Docker) connects to it on localhost:5432. The database's files live in
+# a Docker volume called "pgdata", which is the part that makes the data
+# persistent: stopping the container does NOT delete the volume, so
+# restarting the database keeps every item, character, and user.
+# To wipe everything and start over, run `docker compose down -v`
+# (the -v deletes the volume too). Do not run that unless you mean it.
+#
+# HOW TO USE IT
+# -------------
+#   1. Install Docker Desktop on your PC and start it.
+#   2. From the project root (the folder holding this file), run:
+#        docker compose up -d
+#      The -d means "in the background". Check it is up with:
+#        docker compose ps
+#      and watch its logs with:
+#        docker compose logs -f db
+#   3. Start the backend as usual. On first boot, Flyway creates the
+#      tables and SeedData fills in the party and the logins.
+#   4. To stop the database (data stays saved): docker compose stop
+#      To start it again:                    docker compose start
+#
+# THE PASSWORD BELOW IS A DEV DEFAULT, NOT A SECRET
+# ------------------------------------------------
+# "gmporium" as the password is fine on your own PC behind your own
+# Wi-Fi, where only your table can reach it. It must be changed before
+# this database is ever reachable from the internet. To change it,
+# change it here AND in backend/src/main/resources/application.properties
+# (or set the DB_PASSWORD environment variable when starting the
+# backend), then restart both.
+# ---------------------------------------------------------------------------
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gmporium-db
+    environment:
+      POSTGRES_DB: gmporium
+      POSTGRES_USER: gmporium
+      POSTGRES_PASSWORD: gmporium
+    ports:
+      # Your PC's port 5432 forwards to the container's port 5432.
+      # The backend connects to localhost:5432.
+      - "5432:5432"
+    volumes:
+      # pgdata is the named volume holding the database files.
+      # This is the persistence: without it, the data would die
+      # with the container.
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Docker considers the database "healthy" when it answers
+      # pg_isready. The backend does not wait for this itself, so if
+      # the backend fails to start with a connection error, just wait
+      # a few seconds for Postgres to finish starting and try again.
+      test: ["CMD-SHELL", "pg_isready -U gmporium -d gmporium"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

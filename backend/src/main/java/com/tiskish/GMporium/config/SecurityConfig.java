@@ -5,23 +5,24 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
-/**
- * Square-one auth: HTTP Basic with in-memory users, DM vs player roles.
- * Good enough to demo role-based access (@PreAuthorize("hasRole('DM')")).
- * A production version would use a login form + sessions (or tokens) and a
- * real users table — that's on the "next steps" list in SETUP.md.
+/*
+ * WHAT THIS FILE DOES, IN PLAIN ENGLISH
+ * --------------------------------------
+ * HTTP Basic auth with DM vs player roles. The logins themselves live in
+ * the app_users database table now, not in this file: JpaUserDetailsService
+ * reads a login's row when someone signs in, and this file only keeps the
+ * password encoder (BCrypt) and the HTTP/CORS rules. Spring Boot wires
+ * those two beans together into the login check automatically.
+ * A production version would use a login form + sessions (or tokens)
+ * instead of HTTP Basic, but the users table is already real.
  */
 @Configuration
 @EnableMethodSecurity // turns on @PreAuthorize
@@ -37,29 +38,23 @@ public class SecurityConfig {
                 // the backend over the LAN), so CORS must be explicitly allowed
                 // for the app's origins — see corsConfigurationSource below.
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                // Lets the H2 console render inside a browser frame.
-                .headers(headers -> headers.frameOptions(frame -> frame.disable()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .httpBasic(Customizer.withDefaults());
         return http.build();
     }
 
-    @Bean
-    public UserDetailsService users(PasswordEncoder encoder) {
-        UserDetails dm = User.withUsername("dm")
-                .password(encoder.encode("dm"))
-                .roles("DM")
-                .build();
-        // One login per player at your table (dev passwords — change these).
-        UserDetails uri = User.withUsername("uri").password(encoder.encode("password")).roles("PLAYER").build();
-        UserDetails etsuko = User.withUsername("etsuko").password(encoder.encode("password")).roles("PLAYER").build();
-        UserDetails jelly = User.withUsername("jelly").password(encoder.encode("password")).roles("PLAYER").build();
-        UserDetails odessa = User.withUsername("odessa").password(encoder.encode("password")).roles("PLAYER").build();
-        return new InMemoryUserDetailsManager(dm, uri, etsuko, jelly, odessa);
-    }
+    /*
+     * THERE IS NO users() BEAN HERE ANYMORE, ON PURPOSE
+     * -------------------------------------------------
+     * The logins used to be hardcoded in this file (an
+     * InMemoryUserDetailsManager with the DM and the four players). Now
+     * they live in the app_users table, and JpaUserDetailsService reads
+     * them from there. The first five rows are created by SeedData on a
+     * fresh database. To change a password, change the row in the
+     * database (see SETUP.md), not this file.
+     */
 
     @Bean
     public PasswordEncoder passwordEncoder() {
