@@ -9,6 +9,10 @@ In a seperate terminal cd to /frontend
 - npx vite
 - navigate to the provided url
 
+** For temporary local hosting, use:
+   `npm run dev -- --host`
+- Players should navigate to http://<your IP>:5173
+
 # Party Sheets — setup walkthrough (square one)
 
 A character-sheet app for your D&D table: players view their sheet and track
