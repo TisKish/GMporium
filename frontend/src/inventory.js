@@ -262,3 +262,16 @@ export function slotAcceptsText(slot) {
     })
     .join(", ");
 }
+
+/*
+ * formatPrice(price): HOW A PRICE IS SHOWN
+ * ----------------------------------------
+ * Prices are stored in gold pieces (a number like 50, or 0.5 for a
+ * ration). This turns one into the text on screen: "50 gp". A missing
+ * price (null, when nobody entered one) shows as an em dash, so "no
+ * price" never looks like "free".
+ */
+export function formatPrice(price) {
+  if (price === null || price === undefined || price === "") return "\u2014";
+  return `${price} gp`;
+}
