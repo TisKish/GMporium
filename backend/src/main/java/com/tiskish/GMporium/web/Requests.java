@@ -108,6 +108,20 @@ public final class Requests {
     }
 
     /*
+     * AddFromCatalogRequest: the body for "add a catalog item".
+     * --------------------------------------------------------
+     * Two fields: which catalog entry (its id), and how many of it.
+     * The quantity must be at least 1 (@Min(1)): you cannot add zero
+     * of an item. The entry's name, category, description, price, and
+     * tags are copied from the catalog by the service, so the frontend
+     * never sends them: that is what keeps the catalog the single
+     * source of truth for what a longsword costs.
+     * Example body: {"catalogItemId": 4, "quantity": 2}
+     */
+    public record AddFromCatalogRequest(@NotNull Long catalogItemId, @Min(1) int quantity) {
+    }
+
+    /*
      * EquipItemRequest: the body for "equip this item".
      * ------------------------------------------------
      * One field: slot, the paper-doll slot to put the item into (for
