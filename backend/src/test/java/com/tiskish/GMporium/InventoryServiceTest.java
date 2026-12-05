@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /*
@@ -34,251 +37,319 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class InventoryServiceTest {
 
-    @Autowired
-    private CharacterService service;
+        @Autowired
+        private CharacterService service;
 
-    /*
-     * HELPER: newCharacter()
-     * ----------------------
-     * Make a test character with a given name and strength, and save
-     * it. Strength matters here because carrying capacity is strength
-     * x 15, which the capacity test below checks. Level is 1 and max
-     * HP is 30 for every test character: the exact numbers do not
-     * matter, they just need to be valid.
-     */
-    private PlayerCharacter newCharacter(String name, int strength) {
-        PlayerCharacter c = new PlayerCharacter();
-        c.setName(name);
-        c.setCharacterClass("Fighter");
-        c.setLevel(1);
-        c.setMaxHp(30);
-        c.getAbilityScores().setStrength(strength);
-        return service.create(c);
-    }
+        /*
+         * HELPER: newCharacter()
+         * ----------------------
+         * Make a test character with a given name and strength, and save
+         * it. Strength matters here because carrying capacity is strength
+         * x 15, which the capacity test below checks. Level is 1 and max
+         * HP is 30 for every test character: the exact numbers do not
+         * matter, they just need to be valid.
+         */
+        private PlayerCharacter newCharacter(String name, int strength) {
+                PlayerCharacter c = new PlayerCharacter();
+                c.setName(name);
+                c.setCharacterClass("Fighter");
+                c.setLevel(1);
+                c.setMaxHp(30);
+                c.getAbilityScores().setStrength(strength);
+                return service.create(c);
+        }
 
-    /*
-     * HELPER: addItem()
-     * -----------------
-     * Add one item to a test character, with subcategory NONE and
-     * COMMON rarity, so the tests below only have to name the category
-     * and the weight. For a WEAPON this still works: the service turns
-     * NONE into MAIN_HAND for weapons, so a sword added this way can
-     * be equipped to the main hand. Tests that need a different
-     * subcategory (a helmet, a shield) call service.addItem() directly
-     * instead, so they can pass the subcategory they need.
-     */
-    private InventoryItem addItem(PlayerCharacter c, String name, ItemCategory category, double weight) {
-        return service.addItem(c.getId(), name, 1, null, category, ItemSubcategory.NONE, weight, Rarity.COMMON);
-    }
+        /*
+         * HELPER: addItem()
+         * -----------------
+         * Add one item to a test character, with subcategory NONE and
+         * COMMON rarity, so the tests below only have to name the category
+         * and the weight. For a WEAPON this still works: the service turns
+         * NONE into MAIN_HAND for weapons, so a sword added this way can
+         * be equipped to the main hand. Tests that need a different
+         * subcategory (a helmet, a shield) call service.addItem() directly
+         * instead, so they can pass the subcategory they need.
+         */
+        private InventoryItem addItem(PlayerCharacter c, String name, ItemCategory category, double weight) {
+                return service.addItem(c.getId(), name, 1, null, category, ItemSubcategory.NONE, weight, Rarity.COMMON,
+                                null, null, List.of());
+        }
 
-    /*
-     * TEST: equipPutsItemInSlot()
-     * -------------------------
-     * Equipping a sword to the main hand should put MAIN_HAND in its equippedSlot
-     * field.
-     */
-    @Test
-    void equipPutsItemInSlot() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
-        PlayerCharacter updated = service.equipItem(sword.getId(), EquipmentSlot.MAIN_HAND);
-        assertEquals(EquipmentSlot.MAIN_HAND,
-                updated.getItems().get(0).getEquippedSlot());
-    }
+        /*
+         * TEST: equipPutsItemInSlot()
+         * -------------------------
+         * Equipping a sword to the main hand should put MAIN_HAND in its equippedSlot
+         * field.
+         */
+        @Test
+        void equipPutsItemInSlot() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                PlayerCharacter updated = service.equipItem(sword.getId(), EquipmentSlot.MAIN_HAND);
+                assertEquals(EquipmentSlot.MAIN_HAND,
+                                updated.getItems().get(0).getEquippedSlot());
+        }
 
-    /*
-     * TEST: equippingIntoOccupiedSlotSwapsOldItemToBackpack()
-     * -----------------------------------------------------
-     * Equipping a second weapon into the same slot should swap the first one back
-     * to the backpack (its slot becomes empty) instead of deleting it, and the new
-     * weapon takes the slot.
-     */
-    @Test
-    void equippingIntoOccupiedSlotSwapsOldItemToBackpack() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
-        InventoryItem axe = addItem(c, "Battleaxe", ItemCategory.WEAPON, 4);
-        service.equipItem(sword.getId(), EquipmentSlot.MAIN_HAND);
-        PlayerCharacter updated = service.equipItem(axe.getId(), EquipmentSlot.MAIN_HAND);
-        assertNull(updated.getItems().stream()
-                .filter(i -> i.getId().equals(sword.getId())).findFirst().orElseThrow()
-                .getEquippedSlot());
-        assertEquals(EquipmentSlot.MAIN_HAND,
-                updated.getItems().stream()
-                        .filter(i -> i.getId().equals(axe.getId())).findFirst().orElseThrow()
-                        .getEquippedSlot());
-    }
+        /*
+         * TEST: equippingIntoOccupiedSlotSwapsOldItemToBackpack()
+         * -----------------------------------------------------
+         * Equipping a second weapon into the same slot should swap the first one back
+         * to the backpack (its slot becomes empty) instead of deleting it, and the new
+         * weapon takes the slot.
+         */
+        @Test
+        void equippingIntoOccupiedSlotSwapsOldItemToBackpack() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                InventoryItem axe = addItem(c, "Battleaxe", ItemCategory.WEAPON, 4);
+                service.equipItem(sword.getId(), EquipmentSlot.MAIN_HAND);
+                PlayerCharacter updated = service.equipItem(axe.getId(), EquipmentSlot.MAIN_HAND);
+                assertNull(updated.getItems().stream()
+                                .filter(i -> i.getId().equals(sword.getId())).findFirst().orElseThrow()
+                                .getEquippedSlot());
+                assertEquals(EquipmentSlot.MAIN_HAND,
+                                updated.getItems().stream()
+                                                .filter(i -> i.getId().equals(axe.getId())).findFirst().orElseThrow()
+                                                .getEquippedSlot());
+        }
 
-    /*
-     * TEST: incompatibleSlotIsRejected()
-     * --------------------------------
-     * Equipping must be rejected when the item does not fit the slot: a sword
-     * cannot go on the head, and a potion cannot be equipped at all. Both attempts
-     * should throw an error.
-     */
-    @Test
-    void incompatibleSlotIsRejected() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
-        assertThrows(IllegalArgumentException.class,
-                () -> service.equipItem(sword.getId(), EquipmentSlot.HEAD));
-        InventoryItem potion = addItem(c, "Healing Potion", ItemCategory.POTION, 0.5);
-        assertThrows(IllegalArgumentException.class,
-                () -> service.equipItem(potion.getId(), EquipmentSlot.MAIN_HAND));
-    }
+        /*
+         * TEST: incompatibleSlotIsRejected()
+         * --------------------------------
+         * Equipping must be rejected when the item does not fit the slot: a sword
+         * cannot go on the head, and a potion cannot be equipped at all. Both attempts
+         * should throw an error.
+         */
+        @Test
+        void incompatibleSlotIsRejected() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(sword.getId(), EquipmentSlot.HEAD));
+                InventoryItem potion = addItem(c, "Healing Potion", ItemCategory.POTION, 0.5);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(potion.getId(), EquipmentSlot.MAIN_HAND));
+        }
 
-    @Test
-    void unequipClearsSlot() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        // A helmet that can actually go on the head: GEAR + HEAD.
-        // (The old helper passes NONE, and NONE fits no slot.)
-        InventoryItem helm = service.addItem(c.getId(), "Helmet", 1, null,
-                ItemCategory.GEAR, ItemSubcategory.HEAD, 2, Rarity.COMMON);
-        service.equipItem(helm.getId(), EquipmentSlot.HEAD);
-        PlayerCharacter updated = service.unequipItem(helm.getId());
-        assertNull(updated.getItems().get(0).getEquippedSlot());
-    }
+        @Test
+        void unequipClearsSlot() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                // A helmet that can actually go on the head: GEAR + HEAD.
+                // (The old helper passes NONE, and NONE fits no slot.)
+                InventoryItem helm = service.addItem(c.getId(), "Helmet", 1, null,
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 2, Rarity.COMMON, null, null, List.of());
+                service.equipItem(helm.getId(), EquipmentSlot.HEAD);
+                PlayerCharacter updated = service.unequipItem(helm.getId());
+                assertNull(updated.getItems().get(0).getEquippedSlot());
+        }
 
-    /*
-     * TEST: useConsumableDecrementsAndRemovesAtZero()
-     * ---------------------------------------------
-     * Using a potion from a stack of 2 should leave 1, and using the last one
-     * should remove the stack entirely, so the inventory is empty afterwards.
-     */
-    @Test
-    void useConsumableDecrementsAndRemovesAtZero() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem potions = service.addItem(c.getId(), "Healing Potion", 2, null,
-                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON);
-        PlayerCharacter afterOne = service.useItem(potions.getId());
-        assertEquals(1, afterOne.getItems().get(0).getQuantity());
-        PlayerCharacter afterTwo = service.useItem(potions.getId());
-        assertTrue(afterTwo.getItems().isEmpty());
-    }
+        /*
+         * TEST: useConsumableDecrementsAndRemovesAtZero()
+         * ---------------------------------------------
+         * Using a potion from a stack of 2 should leave 1, and using the last one
+         * should remove the stack entirely, so the inventory is empty afterwards.
+         */
+        @Test
+        void useConsumableDecrementsAndRemovesAtZero() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem potions = service.addItem(c.getId(), "Healing Potion", 2, null,
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null, null, List.of());
+                PlayerCharacter afterOne = service.useItem(potions.getId());
+                assertEquals(1, afterOne.getItems().get(0).getQuantity());
+                PlayerCharacter afterTwo = service.useItem(potions.getId());
+                assertTrue(afterTwo.getItems().isEmpty());
+        }
 
-    /*
-     * TEST: useNonConsumableIsRejected()
-     * --------------------------------
-     * Using an item only works for consumables. Trying to 'use' a sword should
-     * throw an error.
-     */
-    @Test
-    void useNonConsumableIsRejected() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
-        assertThrows(IllegalArgumentException.class, () -> service.useItem(sword.getId()));
-    }
+        /*
+         * TEST: useNonConsumableIsRejected()
+         * --------------------------------
+         * Using an item only works for consumables. Trying to 'use' a sword should
+         * throw an error.
+         */
+        @Test
+        void useNonConsumableIsRejected() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                assertThrows(IllegalArgumentException.class, () -> service.useItem(sword.getId()));
+        }
 
-    /*
-     * TEST: addItemDefaultsCategoryWeightAndRarity()
-     * --------------------------------------------
-     * Adding an item with no category and no rarity should fill in the defaults:
-     * category MISC and rarity COMMON.
-     */
-    @Test
-    void addItemDefaultsCategoryWeightAndRarity() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem item = service.addItem(c.getId(), "Odd Rock", 1, null, null, null, 0, null);
-        assertEquals(ItemCategory.MISC, item.getCategory());
-        assertEquals(Rarity.COMMON, item.getRarity());
-    }
+        /*
+         * TEST: addItemDefaultsCategoryWeightAndRarity()
+         * --------------------------------------------
+         * Adding an item with no category and no rarity should fill in the defaults:
+         * category MISC and rarity COMMON.
+         */
+        @Test
+        void addItemDefaultsCategoryWeightAndRarity() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem item = service.addItem(c.getId(), "Odd Rock", 1, null, null, null, 0, null, null, null,
+                                List.of());
+                assertEquals(ItemCategory.MISC, item.getCategory());
+                assertEquals(Rarity.COMMON, item.getRarity());
+        }
 
-    /*
-     * TEST: carryingCapacityIsStrengthTimesFifteen()
-     * --------------------------------------------
-     * Carrying capacity is strength x 15 lb. A character with strength 18 can carry
-     * 270 lb.
-     */
-    @Test
-    void carryingCapacityIsStrengthTimesFifteen() {
-        PlayerCharacter c = newCharacter("Test", 18);
-        assertEquals(270, c.getCarryingCapacity());
-    }
+        /*
+         * TEST: carryingCapacityIsStrengthTimesFifteen()
+         * --------------------------------------------
+         * Carrying capacity is strength x 15 lb. A character with strength 18 can carry
+         * 270 lb.
+         */
+        @Test
+        void carryingCapacityIsStrengthTimesFifteen() {
+                PlayerCharacter c = newCharacter("Test", 18);
+                assertEquals(270, c.getCarryingCapacity());
+        }
 
-    /*
-     * TEST: totalWeightSumsWeightTimesQuantity()
-     * ----------------------------------------
-     * Total weight is the sum of weight x quantity over every item: a 10 lb rope
-     * plus 5 torches at 1 lb each is 15 lb.
-     */
-    @Test
-    void totalWeightSumsWeightTimesQuantity() {
-        PlayerCharacter c = newCharacter("Test", 10);
-        service.addItem(c.getId(), "Rope", 1, null, ItemCategory.GEAR, ItemSubcategory.NONE, 10, Rarity.COMMON);
-        service.addItem(c.getId(), "Torch", 5, null, ItemCategory.GEAR, ItemSubcategory.NONE, 1, Rarity.COMMON);
-        assertEquals(15, service.findById(c.getId()).getTotalWeight());
-    }
+        /*
+         * TEST: totalWeightSumsWeightTimesQuantity()
+         * ----------------------------------------
+         * Total weight is the sum of weight x quantity over every item: a 10 lb rope
+         * plus 5 torches at 1 lb each is 15 lb.
+         */
+        @Test
+        void totalWeightSumsWeightTimesQuantity() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                service.addItem(c.getId(), "Rope", 1, null, ItemCategory.GEAR, ItemSubcategory.NONE, 10, Rarity.COMMON,
+                                null, null, List.of());
+                service.addItem(c.getId(), "Torch", 5, null, ItemCategory.GEAR, ItemSubcategory.NONE, 1, Rarity.COMMON,
+                                null, null, List.of());
+                assertEquals(15, service.findById(c.getId()).getTotalWeight());
+        }
 
-    /*
-     * SUBCATEGORY RULE TESTS
-     * ----------------------
-     * These prove the new (category, subcategory) slot rules. Each test
-     * creates an item with a specific pair and tries to equip it to a
-     * slot, checking it either lands there or is rejected.
-     */
+        /*
+         * SUBCATEGORY RULE TESTS
+         * ----------------------
+         * These prove the new (category, subcategory) slot rules. Each test
+         * creates an item with a specific pair and tries to equip it to a
+         * slot, checking it either lands there or is rejected.
+         */
 
-    @Test
-    void gearHeadHelmetEquipsToHeadSlot() {
-        // The helmet example: GEAR + HEAD fits the HEAD slot.
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
-                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON);
-        PlayerCharacter updated = service.equipItem(helm.getId(), EquipmentSlot.HEAD);
-        assertEquals(EquipmentSlot.HEAD,
-                updated.getItems().get(0).getEquippedSlot());
-    }
+        @Test
+        void gearHeadHelmetEquipsToHeadSlot() {
+                // The helmet example: GEAR + HEAD fits the HEAD slot.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, List.of());
+                PlayerCharacter updated = service.equipItem(helm.getId(), EquipmentSlot.HEAD);
+                assertEquals(EquipmentSlot.HEAD,
+                                updated.getItems().get(0).getEquippedSlot());
+        }
 
-    @Test
-    void gearChestCannotEquipToHeadSlot() {
-        // Same category (GEAR), wrong subcategory (CHEST, not HEAD).
-        // The pair matters, not the category alone.
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem chest = service.addItem(c.getId(), "Breastplate", 1, null,
-                ItemCategory.GEAR, ItemSubcategory.CHEST, 5, Rarity.COMMON);
-        assertThrows(IllegalArgumentException.class,
-                () -> service.equipItem(chest.getId(), EquipmentSlot.HEAD));
-    }
+        @Test
+        void gearChestCannotEquipToHeadSlot() {
+                // Same category (GEAR), wrong subcategory (CHEST, not HEAD).
+                // The pair matters, not the category alone.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem chest = service.addItem(c.getId(), "Breastplate", 1, null,
+                                ItemCategory.GEAR, ItemSubcategory.CHEST, 5, Rarity.COMMON, null, null, List.of());
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(chest.getId(), EquipmentSlot.HEAD));
+        }
 
-    @Test
-    void weaponCannotEquipToHeadSlot() {
-        // A sword is WEAPON + MAIN_HAND. It fits a hand, never a head.
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
-        assertThrows(IllegalArgumentException.class,
-                () -> service.equipItem(sword.getId(), EquipmentSlot.HEAD));
-    }
+        @Test
+        void weaponCannotEquipToHeadSlot() {
+                // A sword is WEAPON + MAIN_HAND. It fits a hand, never a head.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(sword.getId(), EquipmentSlot.HEAD));
+        }
 
-    @Test
-    void armorShieldEquipsToOffHand() {
-        // A shield is GEAR + SHIELD, and the off-hand slot accepts it.
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem shield = service.addItem(c.getId(), "Shield", 1, null,
-                ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON);
-        PlayerCharacter updated = service.equipItem(shield.getId(), EquipmentSlot.OFF_HAND);
-        assertEquals(EquipmentSlot.OFF_HAND,
-                updated.getItems().get(0).getEquippedSlot());
-    }
+        @Test
+        void armorShieldEquipsToOffHand() {
+                // A shield is GEAR + SHIELD, and the off-hand slot accepts it.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem shield = service.addItem(c.getId(), "Shield", 1, null,
+                                ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON, null, null, List.of());
+                PlayerCharacter updated = service.equipItem(shield.getId(), EquipmentSlot.OFF_HAND);
+                assertEquals(EquipmentSlot.OFF_HAND,
+                                updated.getItems().get(0).getEquippedSlot());
+        }
 
-    @Test
-    void treasureRingEquipsToEitherRingSlot() {
-        // A ring is TREASURE + RING, and both ring slots accept it.
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem ring = service.addItem(c.getId(), "Ring of Protection", 1, null,
-                ItemCategory.TREASURE, ItemSubcategory.RING, 0.1, Rarity.RARE);
-        PlayerCharacter updated = service.equipItem(ring.getId(), EquipmentSlot.RING_2);
-        assertEquals(EquipmentSlot.RING_2,
-                updated.getItems().get(0).getEquippedSlot());
-    }
+        @Test
+        void treasureRingEquipsToEitherRingSlot() {
+                // A ring is TREASURE + RING, and both ring slots accept it.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem ring = service.addItem(c.getId(), "Ring of Protection", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.RING, 0.1, Rarity.RARE, null, null, List.of());
+                PlayerCharacter updated = service.equipItem(ring.getId(), EquipmentSlot.RING_2);
+                assertEquals(EquipmentSlot.RING_2,
+                                updated.getItems().get(0).getEquippedSlot());
+        }
 
-    @Test
-    void weaponWithNoSubcategoryDefaultsToMainHand() {
-        // The addItem helper above passes NONE for weapons, and the
-        // service normalises that to MAIN_HAND, so the sword still equips.
-        PlayerCharacter c = newCharacter("Test", 10);
-        InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
-        assertEquals(ItemSubcategory.MAIN_HAND, sword.getSubcategory());
-        PlayerCharacter updated = service.equipItem(sword.getId(), EquipmentSlot.MAIN_HAND);
-        assertEquals(EquipmentSlot.MAIN_HAND,
-                updated.getItems().get(0).getEquippedSlot());
-    }
+        @Test
+        void weaponWithNoSubcategoryDefaultsToMainHand() {
+                // The addItem helper above passes NONE for weapons, and the
+                // service normalises that to MAIN_HAND, so the sword still equips.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                assertEquals(ItemSubcategory.MAIN_HAND, sword.getSubcategory());
+                PlayerCharacter updated = service.equipItem(sword.getId(), EquipmentSlot.MAIN_HAND);
+                assertEquals(EquipmentSlot.MAIN_HAND,
+                                updated.getItems().get(0).getEquippedSlot());
+        }
+
+        /*
+         * ITEM DETAIL TESTS (DESCRIPTION, PRICE, TAGS)
+         * -------------------------------------------
+         * These prove the detail-sheet fields are saved and read back.
+         * Each test creates an item with a description, a price, and tags,
+         * then checks the saved item carries exactly those values.
+         */
+
+        @Test
+        void descriptionPriceAndTagsAreSaved() {
+                // A potion with all three detail fields filled in.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
+                                "Restores 2d4+2 hit points when drunk.",
+                                new BigDecimal("50"), List.of("healing", "potion"));
+                assertEquals("Restores 2d4+2 hit points when drunk.", potion.getDescription());
+                assertEquals(new BigDecimal("50"), potion.getPrice());
+                assertEquals(2, potion.getTags().size());
+                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
+        }
+
+        @Test
+        void sameTagNameIsReusedNotDuplicated() {
+                // Two different potions both tagged "healing" must point at the
+                // SAME tag row (same id), not two rows with the same name. That
+                // is what keeps the tags table clean as the party adds items.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem first = service.addItem(c.getId(), "Healing Potion", 1, null,
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
+                                null, null, List.of("healing"));
+                InventoryItem second = service.addItem(c.getId(), "Potion of Greater Healing", 1, null,
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.UNCOMMON,
+                                null, null, List.of("healing"));
+                Long firstTagId = first.getTags().iterator().next().getId();
+                Long secondTagId = second.getTags().iterator().next().getId();
+                assertEquals(firstTagId, secondTagId);
+        }
+
+        @Test
+        void tagNamesAreLowercasedTrimmedAndDeduplicated() {
+                // "Healing", " healing ", and "healing" are the same tag, so
+                // adding all three spellings must leave exactly one tag on the
+                // item, stored lowercase with no spaces.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
+                                null, null, List.of("Healing", " healing ", "healing", "  ", "potion"));
+                assertEquals(2, potion.getTags().size());
+                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
+                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("potion"));
+        }
+
+        @Test
+        void negativePriceIsRejected() {
+                // Money cannot be negative: an item priced at -5 gold makes no
+                // sense, so adding one must throw an error.
+                PlayerCharacter c = newCharacter("Test", 10);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.addItem(c.getId(), "Cursed Coin", 1, null,
+                                                ItemCategory.TREASURE, ItemSubcategory.NONE, 0.1, Rarity.COMMON,
+                                                null, new BigDecimal("-5"), List.of()));
+        }
 }

@@ -11,6 +11,7 @@ In a seperate terminal cd to /frontend
 
 ** For temporary local hosting, use:
    `npm run dev -- --host`
+- npx vite --host
 - ipconfig
 - Players should navigate to "http://your IP:5173"
 

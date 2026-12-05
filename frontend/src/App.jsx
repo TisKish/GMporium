@@ -394,7 +394,7 @@ export default function App() {
                       <IonCardHeader>
                         <IonCardTitle>Inventory</IonCardTitle>
                         <IonCardSubtitle>
-                          {totalItems} {totalItems === 1 ? "item" : "items"} · Weapons, armor, potions, gear, tools, treasure
+                          {totalItems} {totalItems === 1 ? "item" : "items"} in your backpack
                         </IonCardSubtitle>
                       </IonCardHeader>
                     </IonCard>
@@ -402,14 +402,14 @@ export default function App() {
                       <IonCardHeader>
                         <IonCardTitle>Equipment</IonCardTitle>
                         <IonCardSubtitle>
-                          Paper doll · what is worn and held, slot by slot
+                          Currently equipped
                         </IonCardSubtitle>
                       </IonCardHeader>
                     </IonCard>
                   </>
                 )}
                 <p className="muted small">
-                  Character sheets, hit points, and resources are paused for now. This app is inventory only.
+                  ALPHA version 0.001
                 </p>
               </div>
             )}

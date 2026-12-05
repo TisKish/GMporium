@@ -1,15 +1,21 @@
 package com.tiskish.GMporium.service;
 
+import com.tiskish.GMporium.model.CatalogItem;
 import com.tiskish.GMporium.model.EquipmentSlot;
 import com.tiskish.GMporium.model.InventoryItem;
 import com.tiskish.GMporium.model.ItemCategory;
 import com.tiskish.GMporium.model.ItemSubcategory;
 import com.tiskish.GMporium.model.PlayerCharacter;
 import com.tiskish.GMporium.model.Rarity;
+import com.tiskish.GMporium.model.Tag;
 import com.tiskish.GMporium.model.TrackedResource;
+import com.tiskish.GMporium.repository.CatalogItemRepository;
 import com.tiskish.GMporium.repository.CharacterRepository;
 import com.tiskish.GMporium.repository.ItemRepository;
 import com.tiskish.GMporium.repository.ResourceRepository;
+import com.tiskish.GMporium.repository.TagRepository;
+import java.math.BigDecimal;
+import java.util.LinkedHashSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -66,13 +72,15 @@ import java.util.Set;
 public class CharacterService {
 
     /*
-     * THE THREE DATABASE HELPERS
-     * ---------------------------
+     * THE FIVE DATABASE HELPERS
+     * -------------------------
      * These are called "repositories". You do not write their code by hand:
      * Spring creates them for you from the interfaces in repository/.
      * - characters: save and find PlayerCharacter rows.
      * - resources: save and find TrackedResource rows (spell slots, etc.).
      * - items: save and find InventoryItem rows.
+     * - tags: save and find Tag rows (the labels on items).
+     * - catalog: read CatalogItem rows (the shared item catalog).
      * They are handed to this class through the constructor below. That
      * is called "constructor injection", and it just means "give me the
      * tools I need when I am created, so I never have to go looking".
@@ -80,20 +88,26 @@ public class CharacterService {
     private final CharacterRepository characters;
     private final ResourceRepository resources;
     private final ItemRepository items;
+    private final TagRepository tags;
+    private final CatalogItemRepository catalog;
 
     /*
      * THE CONSTRUCTOR
      * ---------------
-     * Spring calls this once when the app starts, passing in the three
+     * Spring calls this once when the app starts, passing in the five
      * repositories above. We simply store them in the fields so every
      * method in this file can use them. There is nothing else to do here.
      */
     public CharacterService(CharacterRepository characters,
             ResourceRepository resources,
-            ItemRepository items) {
+            ItemRepository items,
+            TagRepository tags,
+            CatalogItemRepository catalog) {
         this.characters = characters;
         this.resources = resources;
         this.items = items;
+        this.tags = tags;
+        this.catalog = catalog;
     }
 
     /*
@@ -447,12 +461,24 @@ public class CharacterService {
      * addItem()
      * ---------
      * Add one item (a sword, a potion, a rope) to a character's backpack.
+     * The arguments, in order, are: the character's id, the name, how
+     * many of it, notes (or null for none), the category, the
+     * subcategory, the weight of ONE unit in pounds, the rarity, a
+     * description (or null for "no description yet"), the price in gold
+     * pieces (or null for "price unknown"), and the tag names as plain
+     * words (or an empty list for no tags).
      * Steps:
-     * 1. Reject a negative weight. Weight cannot be below zero.
+     * 1. Reject a negative weight (weight cannot be below zero) and
+     * a negative price (an item cannot cost less than nothing).
      * 2. Call findById(), which loads the character and checks access.
      * 3. Build the item, fill in sensible defaults when the caller
      * left something out (MISC category, NONE subcategory, COMMON
-     * rarity), attach it to the character, and save it.
+     * rarity), attach it to the character, and save it. A blank
+     * description is stored as null, so "no description" and "a
+     * description of spaces" never get confused.
+     * 4. Turn the tag names into Tag rows with resolveTags() below:
+     * each name is trimmed and lowercased, blanks and duplicates
+     * are dropped, and a tag row that already exists is reused.
      * One default is worth calling out: a WEAPON with no subcategory
      * becomes MAIN_HAND, because a weapon with no hand given is assumed
      * to be a main-hand weapon. Every other category with no subcategory
@@ -463,15 +489,27 @@ public class CharacterService {
     @Transactional
     public InventoryItem addItem(Long characterId, String name, int quantity, String notes,
             ItemCategory category, ItemSubcategory subcategory,
-            double weight, Rarity rarity) {
+            double weight, Rarity rarity,
+            String description, BigDecimal price, List<String> tagNames) {
         if (weight < 0) {
             throw new IllegalArgumentException("item weight cannot be negative");
+        }
+        if (price != null && price.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("item price cannot be negative");
         }
         PlayerCharacter c = findById(characterId); // loads the character and checks access
         InventoryItem item = new InventoryItem();
         item.setName(name);
         item.setQuantity(Math.max(1, quantity));
         item.setNotes(notes);
+        // A blank description is stored as null ("no description yet"),
+        // so the frontend can tell "empty" from "a description that
+        // happens to be spaces". Same idea as notes above.
+        item.setDescription(description == null || description.isBlank() ? null : description.trim());
+        item.setPrice(price);
+        // Tags arrive as plain names from the caller ("Healing", " magical ").
+        // resolveTags() cleans them up and turns them into Tag rows.
+        item.setTags(resolveTags(tagNames));
         ItemCategory finalCategory = category == null ? ItemCategory.MISC : category;
         item.setCategory(finalCategory);
         ItemSubcategory finalSubcategory = subcategory == null ? ItemSubcategory.NONE : subcategory;
@@ -487,14 +525,77 @@ public class CharacterService {
     }
 
     /*
+     * addFromCatalog()
+     * ----------------
+     * Add a catalog item to a character's backpack: the "search the
+     * item database" half of the Add Item screen. It looks the catalog
+     * entry up by id (a 404 when there is no such entry), loads the
+     * character with the usual ownership check (a player can only add
+     * to their own character), and then copies the entry into a new
+     * inventory item: name, category, subcategory, weight, rarity,
+     * description, price, and tags, all copied as they are. The
+     * quantity comes from the caller, and the notes start empty: a
+     * catalog item has no personal notes.
+     *
+     * The copy is done by calling addItem() above, not by building the
+     * item twice: the tag names are passed through, so the same
+     * normalization (lowercase, dedupe, reuse) runs here as for a
+     * homebrew item. The catalog is never changed by this: adding a
+     * longsword to your pack does not take it out of the catalog.
+     */
+    @Transactional
+    public InventoryItem addFromCatalog(Long characterId, Long catalogItemId, int quantity) {
+        CatalogItem entry = catalog.findById(catalogItemId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "No catalog item: " + catalogItemId));
+        return addItem(characterId, entry.getName(), quantity, null,
+                entry.getCategory(), entry.getSubcategory(),
+                entry.getWeight(), entry.getRarity(),
+                entry.getDescription(), entry.getPrice(),
+                entry.getTags().stream().map(Tag::getName).toList());
+    }
+
+    /*
+     * HELPER: resolveTags()
+     * ---------------------
+     * Turn a list of tag names into the Tag rows that go on the item.
+     * Three cleanups happen here, so no caller has to remember them:
+     * 1. Each name is trimmed (spaces off both ends) and lowercased,
+     * so "Healing", " healing ", and "healing" all mean the same tag.
+     * 2. Blank names are dropped, and duplicates are removed (a
+     * LinkedHashSet keeps the first order and drops repeats).
+     * 3. Each surviving name is looked up in the tags table. If a row
+     * already exists, that row is reused. If not, a new row is
+     * saved. That reuse is what stops the database filling up with
+     * ten separate "healing" tags. A null list means "no tags".
+     */
+    private Set<Tag> resolveTags(List<String> tagNames) {
+        Set<Tag> resolved = new LinkedHashSet<>();
+        if (tagNames == null) {
+            return resolved;
+        }
+        for (String raw : tagNames) {
+            if (raw == null) {
+                continue;
+            }
+            String name = raw.trim().toLowerCase();
+            if (name.isEmpty()) {
+                continue;
+            }
+            Tag tag = tags.findByName(name).orElseGet(() -> tags.save(new Tag(name)));
+            resolved.add(tag);
+        }
+        return resolved;
+    }
+
+    /*
      * SLOT_RULES: WHICH ITEMS FIT WHICH PAPER-DOLL SLOT
      * --------------------------------------------------
      * This is the one table that decides equipping, and it is the
      * reason items have a subcategory as well as a category. A slot
      * does not accept a category on its own: it accepts a PAIR, a
      * category plus a subcategory. Read each line as a sentence:
-     * "The HEAD slot accepts GEAR with subcategory HEAD, and GEAR
-     * with subcategory HEAD."
+     * "The HEAD slot accepts GEAR with subcategory HEAD."
      * That is exactly the helmet example: a helmet is GEAR + HEAD, so
      * it fits HEAD. A rope is GEAR + NONE, so it does not fit anywhere.
      * A longsword is WEAPON + MAIN_HAND, so it fits MAIN_HAND but not
@@ -639,8 +740,13 @@ public class CharacterService {
     public PlayerCharacter useItem(Long itemId) {
         InventoryItem item = findItem(itemId);
         requireAccess(item.getCharacter()); // only the item's owner (or the DM) may use it
-        if (item.getCategory() != ItemCategory.POTION) {
-            throw new IllegalArgumentException("Only consumables can be used");
+        // Only POTION and FOOD items can be used. The old CONSUMABLE category
+        // no longer exists, so this check has to name the two new categories
+        // directly. Anything else (a weapon, a key, and so on) is rejected
+        // with a plain-English error instead of silently doing nothing.
+        if (item.getCategory() != ItemCategory.POTION
+                && item.getCategory() != ItemCategory.FOOD) {
+            throw new IllegalArgumentException("Only potions and food can be used");
         }
         if (item.isEquipped()) {
             throw new IllegalArgumentException("Unequip an item before using it");

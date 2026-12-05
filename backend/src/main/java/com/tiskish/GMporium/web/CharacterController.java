@@ -194,9 +194,12 @@ public class CharacterController {
      * helmet is category GEAR with subcategory HEAD, and that pair is
      * what later decides whether it can go in the head slot. If the
      * subcategory is left out, the service fills in NONE (or MAIN_HAND
-     * for a weapon). Like every other mutation in this app, it returns
-     * the updated character (not just the new item) so the UI can swap
-     * it straight in. Same ownership check as damage(), inside the service.
+     * for a weapon). It also carries the detail-sheet fields: a
+     * description, a price in gold, and the tag names (the service
+     * cleans the tags up and reuses tag rows that already exist).
+     * Like every other mutation in this app, it returns the updated
+     * character (not just the new item) so the UI can swap it straight
+     * in. Same ownership check as damage(), inside the service.
      */
     @PostMapping("/{id}/items")
     @ResponseStatus(HttpStatus.CREATED)
@@ -204,7 +207,26 @@ public class CharacterController {
             @Valid @RequestBody Requests.CreateItemRequest body) {
         return service.addItem(id, body.name(), body.quantity(), body.notes(),
                 body.category(), body.subcategory(),
-                body.weight() == null ? 0 : body.weight(), body.rarity())
+                body.weight() == null ? 0 : body.weight(), body.rarity(),
+                body.description(), body.price(), body.tags())
+                .getCharacter();
+    }
+
+    /*
+     * addFromCatalog() — POST /api/characters/{id}/items/from-catalog
+     * --------------------------------------------------------------
+     * Add a catalog item to a character's backpack. The request body
+     * carries only the catalog entry's id and how many of it: the
+     * service copies the name, price, description, and tags from the
+     * catalog itself. Like addItem() above, it returns the updated
+     * character (not just the new item) so the UI can swap it straight
+     * in. Same ownership check as addItem(), inside the service.
+     */
+    @PostMapping("/{id}/items/from-catalog")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PlayerCharacter addFromCatalog(@PathVariable("id") Long id,
+            @Valid @RequestBody Requests.AddFromCatalogRequest body) {
+        return service.addFromCatalog(id, body.catalogItemId(), body.quantity())
                 .getCharacter();
     }
 }

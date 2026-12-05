@@ -175,7 +175,7 @@ export default function CategoryView({ character, category, onChange }) {
         <IonText color="medium">
           <p>
             {character.items.filter((i) => i.category === category).length === 0
-              ? `No ${CATEGORY_LABELS[category].toLowerCase()} yet. Add the first one below.`
+              ? `No ${CATEGORY_LABELS[category].toLowerCase()} here yet.`
               : "Nothing matches that search."}
           </p>
         </IonText>
