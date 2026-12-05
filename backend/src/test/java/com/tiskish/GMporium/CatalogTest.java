@@ -10,7 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -101,7 +100,7 @@ class CatalogTest {
      */
     private CatalogItem findCatalog(String name) {
         return catalog.findByNameContainingIgnoreCaseOrderByNameAsc(
-                name, PageRequest.of(0, 20))
+                name, org.springframework.data.domain.PageRequest.of(0, 20))
                 .stream().filter(e -> e.getName().equals(name)).findFirst().orElseThrow();
     }
 
@@ -128,7 +127,7 @@ class CatalogTest {
     void searchFindsByNameIgnoringCase() {
         List<CatalogItem> found = catalog
                 .findByNameContainingIgnoreCaseOrderByNameAsc(
-                        "sword", PageRequest.of(0, 20));
+                        "sword", org.springframework.data.domain.PageRequest.of(0, 20));
         List<String> names = found.stream().map(CatalogItem::getName).toList();
         assertTrue(names.contains("Longsword"));
         assertTrue(names.contains("Shortsword"));
@@ -147,7 +146,7 @@ class CatalogTest {
         List<CatalogItem> found = catalog
                 .findByNameContainingIgnoreCaseAndCategoryOrderByNameAsc(
                         "healing", ItemCategory.POTION,
-                        PageRequest.of(0, 20));
+                        org.springframework.data.domain.PageRequest.of(0, 20));
         List<String> names = found.stream().map(CatalogItem::getName).toList();
         assertEquals(2, found.size());
         assertTrue(names.contains("Healing Potion"));

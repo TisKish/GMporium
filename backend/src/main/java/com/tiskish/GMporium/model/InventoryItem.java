@@ -2,6 +2,9 @@ package com.tiskish.GMporium.model;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
 /*
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
@@ -66,6 +69,49 @@ public class InventoryItem {
 
     /** Weight of ONE unit, in pounds. Total = weight x quantity. */
     private double weight = 0;
+
+    /*
+     * DESCRIPTION: WHAT THE ITEM IS
+     * -----------------------------
+     * A free-text description, shown when you tap the item in the app
+     * (for example, "A red liquid that restores 2d4+2 hit points when
+     * drunk"). Stored as TEXT in the database, not VARCHAR, because a
+     * description has no sensible length limit. May be empty (null
+     * means "no description yet"), and the frontend hides the section
+     * when there is nothing to show.
+     */
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    /*
+     * PRICE: WHAT THE ITEM COSTS, IN GOLD PIECES
+     * -----------------------------------------
+     * Stored as a decimal with two places (DECIMAL(10,2) in the
+     * database), so 0.5 gp for a ration is exact and 50 gp for a
+     * healing potion is exact. A BigDecimal is used instead of a double
+     * on purpose: doubles store numbers approximately (0.1 + 0.2 is not
+     * quite 0.3 in a double), which is fine for a weight but wrong for
+     * money. May be empty (null means "price unknown"), and the
+     * frontend shows a dash instead of a number then.
+     */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
+
+    /*
+     * TAGS: SHORT LABELS ON THE ITEM
+     * ------------------------------
+     * Labels like "healing", "magical", or "cursed", shown as chips
+     * when you tap the item. The link is many-to-many: one item can
+     * have many tags, and one tag can belong to many items. The pairs
+     * live in the inventory_item_tags table (see Tag.java). FetchType
+     * EAGER means the tags are loaded together with the item, not
+     * later: the detail sheet always shows them, and tag sets are
+     * tiny, so loading them up front costs nothing. The set is a
+     * HashSet, so the same tag can never appear twice on one item.
+     */
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "inventory_item_tags", joinColumns = @JoinColumn(name = "item_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<Tag> tags = new HashSet<>();
 
     /** Diablo-style rarity color. Presentational only, no rules hang off it. */
     @Enumerated(EnumType.STRING)
@@ -162,6 +208,30 @@ public class InventoryItem {
 
     public void setWeight(double weight) {
         this.weight = weight;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
+
+    public Set<Tag> getTags() {
+        return tags;
+    }
+
+    public void setTags(Set<Tag> tags) {
+        this.tags = tags;
     }
 
     public Rarity getRarity() {

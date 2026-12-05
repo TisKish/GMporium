@@ -18,6 +18,12 @@
  * backend still has those endpoints, but nothing here calls them.
  * If sheets ever come back, those functions come back here too.
  *
+ * The catalog calls (searchCatalog, addFromCatalog) are the "item
+ * database" half of the Add Item screen: search the shared catalog of
+ * standard items, and add one to a character. The catalog search is a
+ * GET, so it never changes anything; adding one returns the updated
+ * character, like every other item call.
+ *
  * HOW THE CALLS TRAVEL
  * --------------------
  * Web dev: the Vite dev server proxies /api/* to the Spring Boot
@@ -113,4 +119,23 @@ export const api = {
   // Returns the updated character.
   useItem: (id) =>
     request(`/api/items/${id}/use`, { method: "POST" }),
+
+  // Search the shared item catalog (the standard items). An empty
+  // query browses the given category instead. Returns up to 20
+  // entries, each with its description, price, and tags.
+  searchCatalog: (query, category) =>
+    request(
+      `/api/catalog/search?q=${encodeURIComponent(query ?? "")}` +
+        (category ? `&category=${encodeURIComponent(category)}` : "")
+    ),
+
+  // Add a catalog item to a character's inventory. Only the catalog
+  // entry's id and the quantity travel: the backend copies the name,
+  // price, description, and tags from the catalog itself. Returns the
+  // updated character.
+  addFromCatalog: (characterId, catalogItemId, quantity) =>
+    request(`/api/characters/${characterId}/items/from-catalog`, {
+      method: "POST",
+      body: JSON.stringify({ catalogItemId, quantity }),
+    }),
 };

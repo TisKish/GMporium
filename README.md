@@ -2,6 +2,9 @@
 A personalized system that tracks all elements of a TTRPG. Built as a means to consolidate many different tools into one place.
 
 # Run the App
+First terminal, not in /backend or /frontend:
+- `docker compose up -d`
+
 In a git bash terminal cd to /backend
 - ./mvnw spring-boot:run
 
@@ -14,6 +17,7 @@ In a seperate terminal cd to /frontend
 - npx vite --host
 - ipconfig
 - Players should navigate to "http://your IP:5173"
+
 
 # Party Sheets — setup walkthrough (square one)
 
