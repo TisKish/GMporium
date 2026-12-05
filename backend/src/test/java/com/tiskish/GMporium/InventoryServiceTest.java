@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -304,9 +303,9 @@ class InventoryServiceTest {
                 InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 "Restores 2d4+2 hit points when drunk.",
-                                new BigDecimal("50"), List.of("healing", "potion"));
+                                new java.math.BigDecimal("50"), List.of("healing", "potion"));
                 assertEquals("Restores 2d4+2 hit points when drunk.", potion.getDescription());
-                assertEquals(new BigDecimal("50"), potion.getPrice());
+                assertEquals(new java.math.BigDecimal("50"), potion.getPrice());
                 assertEquals(2, potion.getTags().size());
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
         }
@@ -350,6 +349,6 @@ class InventoryServiceTest {
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.addItem(c.getId(), "Cursed Coin", 1, null,
                                                 ItemCategory.TREASURE, ItemSubcategory.NONE, 0.1, Rarity.COMMON,
-                                                null, new BigDecimal("-5"), List.of()));
+                                                null, new java.math.BigDecimal("-5"), List.of()));
         }
 }

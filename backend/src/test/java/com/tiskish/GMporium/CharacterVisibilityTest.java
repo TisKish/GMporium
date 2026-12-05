@@ -234,7 +234,8 @@ class CharacterVisibilityTest {
         void playerCannotEquipAnotherPlayersItem() {
                 PlayerCharacter etsuko = newCharacter("Test Etsuko", "etsuko", 30);
                 InventoryItem sword = service.addItem(etsuko.getId(), "Longsword", 1, null,
-                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 3, Rarity.COMMON);
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 3, Rarity.COMMON, null, null,
+                                List.of());
                 loginAs("uri", "ROLE_PLAYER");
 
                 ResponseStatusException thrown = assertThrows(ResponseStatusException.class,
