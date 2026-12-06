@@ -14,9 +14,12 @@ import {
 } from "@ionic/react";
 import { api } from "./api";
 import {
+  CATEGORY_LABELS,
   SLOT_LABELS,
   SLOTS,
+  SUBCATEGORY_LABELS,
   canEquip,
+  formatPrice,
   slotAcceptsText,
 } from "./inventory";
 
@@ -31,11 +34,14 @@ import {
  *
  * HOW TO CHANGE WHAT IS EQUIPPED
  * ------------------------------
- * - Tap an EQUIPPED item to unequip it. It goes back to the backpack.
+ * - Tap an EQUIPPED item to see its details first: a sheet with the
+ *   description, price, and tags, and an Unequip button. Nothing is
+ *   unequipped until you tap that button, so you can check what you
+ *   are holding before you take it off.
  * - Tap an EMPTY slot to open the slot picker (the modal below). The
  *   picker lists only the backpack items that actually fit that slot,
  *   using the same (category, subcategory) rules as the backend. For
- *   example, the head slot lists GEAR + HEAD helmets and ARMOR + HEAD
+ *   example, the head slot lists GEAR + HEAD helmets
  *   helmets, and nothing else. Tapping one equips it. If the slot was
  *   already full, the old item swaps back to the backpack.
  * - If a slot has no fitting items in the backpack, the picker says so
@@ -67,6 +73,10 @@ const SLOT_AREAS = {
 export default function EquipmentPanel({ character, onChange }) {
   const [error, setError] = useState("");
   const [pickSlot, setPickSlot] = useState(null);
+  // detailItem: the equipped item whose detail sheet is open, or null
+  // when no sheet is open. Tapping an equipped item on the doll sets
+  // this; closing the sheet (or unequipping) clears it again.
+  const [detailItem, setDetailItem] = useState(null);
 
   /*
    * MUTATE: RUN A BACKEND CHANGE, THEN UPDATE THE SCREEN
@@ -76,14 +86,20 @@ export default function EquipmentPanel({ character, onChange }) {
    * swaps it into the list. If the backend says no (for example, the
    * item does not fit the slot after all), the error is shown at the
    * top instead of crashing.
+   * It answers true when the change worked and false when it failed,
+   * so a caller that opens something (like the detail sheet) can
+   * decide whether to close it: close on success, stay open on
+   * failure so the error stays visible.
    */
   async function mutate(fn) {
     setError("");
     try {
       onChange(await fn());
       setPickSlot(null);
+      return true;
     } catch (e) {
       setError(e.message);
+      return false;
     }
   }
 
@@ -118,8 +134,11 @@ export default function EquipmentPanel({ character, onChange }) {
    * ------------
    * Renders a single slot on the doll. If the slot holds an item, the
    * box shows the item's name in its rarity color and tapping it
-   * unequips the item. If the slot is empty, the box says "Empty" and
-   * tapping it opens the slot picker for that slot.
+   * opens the detail sheet for that item, where the Unequip button
+   * lives. Nothing is unequipped from the doll directly any more:
+   * you always see the description first. If the slot is empty, the
+   * box says "Empty" and tapping it opens the slot picker for that
+   * slot.
    */
   function slotBox(slot) {
     const item = equipped[slot];
@@ -128,10 +147,10 @@ export default function EquipmentPanel({ character, onChange }) {
         key={slot}
         className={`dollslot ${item ? "filled" : "empty"}`}
         style={{ gridArea: SLOT_AREAS[slot] }}
-        title={item ? "Click to unequip" : `Click to equip a ${SLOT_LABELS[slot]} item`}
+        title={item ? "Click to see details" : `Click to equip a ${SLOT_LABELS[slot]} item`}
         onClick={() =>
           item
-            ? mutate(() => api.unequipItem(item.id))
+            ? setDetailItem(item)
             : setPickSlot(slot)
         }
       >
@@ -169,7 +188,7 @@ export default function EquipmentPanel({ character, onChange }) {
       </div>
       <IonText color="medium">
         <p className="small">
-          Tap an equipped item to unequip it. Tap an empty slot to see
+          Tap an equipped item to see its details. Tap an empty slot to see
           what fits there.
         </p>
       </IonText>
@@ -180,7 +199,7 @@ export default function EquipmentPanel({ character, onChange }) {
         Opens when you tap an empty slot. Its title names the slot, and
         the line under it states the rule in plain words, so the rule
         is visible: for example, the head slot says it accepts GEAR
-        Head and ARMOR Head. Below that is the list of backpack items
+        Head. Below that is the list of backpack items
         that fit. Tapping one equips it into the slot and closes the
         picker. If nothing fits, the list is replaced by a message
         telling you to add a fitting item from the Inventory screens.
@@ -226,6 +245,71 @@ export default function EquipmentPanel({ character, onChange }) {
                   ))}
                 </IonList>
               )}
+            </>
+          )}
+        </IonContent>
+      </IonModal>
+
+      {/*
+        THE EQUIPPED ITEM DETAIL SHEET (MODAL)
+        --------------------------------------
+        Opens when you tap an equipped item on the doll. It shows the
+        item's details first, description, price, and tags, in the same
+        layout as the detail sheet on the Inventory screens, and only
+        then offers the Unequip button. Tapping Unequip sends the item
+        back to the backpack and closes the sheet, but only when the
+        backend says it worked: if it fails, the sheet stays open and
+        the error shows at the top. Close just shuts the sheet and
+        changes nothing.
+      */}
+      <IonModal isOpen={detailItem !== null} onDidDismiss={() => setDetailItem(null)}>
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>{detailItem?.name}</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={() => setDetailItem(null)}>Close</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          {detailItem && (
+            <>
+              <IonText color="medium">
+                <p>
+                  {detailItem.rarity.charAt(0) + detailItem.rarity.slice(1).toLowerCase()} ·{" "}
+                  {CATEGORY_LABELS[detailItem.category]} ·{" "}
+                  {SUBCATEGORY_LABELS[detailItem.subcategory || "NONE"]} ·{" "}
+                  {detailItem.weight} lb each
+                  {detailItem.equippedSlot &&
+                    ` · equipped (${SLOT_LABELS[detailItem.equippedSlot]})`}
+                </p>
+              </IonText>
+              {detailItem.notes && <p>{detailItem.notes}</p>}
+              {detailItem.description && <p>{detailItem.description}</p>}
+              <p>Price: {formatPrice(detailItem.price)}</p>
+              {detailItem.tags && detailItem.tags.length > 0 && (
+                <div className="tagrow">
+                  {detailItem.tags.map((tag) => (
+                    <span key={tag.id ?? tag.name} className="tagchip">
+                      {tag.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="row" style={{ marginTop: "1rem" }}>
+                <IonButton
+                  onClick={async () => {
+                    if (await mutate(() => api.unequipItem(detailItem.id))) {
+                      setDetailItem(null);
+                    }
+                  }}
+                >
+                  Unequip
+                </IonButton>
+                <IonButton fill="clear" onClick={() => setDetailItem(null)}>
+                  Close
+                </IonButton>
+              </div>
             </>
           )}
         </IonContent>
