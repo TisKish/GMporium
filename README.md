@@ -1,5 +1,6 @@
 # GMGold
-A personalized system that tracks all elements of a TTRPG. Built as a means to consolidate many different tools into one place.
+A personalized system that tracks elements of a TTRPG. Built as a means to consolidate many different tools into one place. </br>
+Currently only keeps track of inventory and equipment for an in-person DnD 5.5e table
 
 # Run the App
 First terminal, not in /backend or /frontend:
@@ -19,23 +20,9 @@ In a seperate terminal cd to /frontend
 - Players should navigate to "http://your IP:5173"
 
 
-# Party Sheets — setup walkthrough (square one)
-
-A character-sheet app for your D&D table: players view their sheet and track
-HP and resources (spell slots, ki, Wild Shape…), you get a DM view of the
-whole party. Think "personalized D&D Beyond," scoped to one thing done well.
-
-**MVP (what's built):** character sheets + HP damage/heal + resource
-tracking + inventory + long rest, with DM/player logins.
-**Inventory (built 2026-10-27):** a Diablo-style equipment paper doll and a
-BG3-style backpack grid with category filters, search, sort, a detail pane,
-and a weight bar against STR x 15 carrying capacity (see section 4).
-**Explicitly not MVP:** combat tracker, dice roller, spell database, maps.
-Those are phase 2 — the trap is building everything at once and finishing
-nothing.
+# GMporium — SETUP
 
 **Stack:** Spring Boot (Java 17) + JPA/Hibernate + H2 · React (Vite).
-Your interview stack, not something new.
 
 ---
 
@@ -119,47 +106,6 @@ src/test/java/com/kish/partysheets/
 - **Repository** — Spring Data JPA interfaces. You write the interface;
   Spring generates the implementation, including query methods like
   `findByOwnerUsername` derived from the method name.
-
-### 1c. Run it
-
-```bash
-cd backend
-./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
-```
-
-First run downloads dependencies (a minute or two), then you'll see the
-Spring banner and `Tomcat started on port 8080`. Leave it running.
-
-### 1d. Try the API
-
-Logins (dev only): `dm` / `dm` (DM role), or `uri` / `password`,
-`etsuko` / `password`, `jelly` / `password`, `odessa` / `password`.
-
-```bash
-# list characters (your seeded party)
-curl -u dm:dm http://localhost:8080/api/characters
-
-# Uri takes 8 damage (use a real id from the list above)
-curl -u dm:dm -X POST http://localhost:8080/api/characters/1/damage \
-  -H "Content-Type: application/json" -d '{"amount": 8}'
-
-# heal, long rest, spend a resource
-curl -u dm:dm -X POST http://localhost:8080/api/characters/1/heal \
-  -H "Content-Type: application/json" -d '{"amount": 5}'
-curl -u dm:dm -X POST http://localhost:8080/api/characters/1/long-rest
-curl -u dm:dm -X POST http://localhost:8080/api/resources/1/use
-
-# a player trying to create a character gets 403 (DM-only)
-curl -u uri:password -X POST http://localhost:8080/api/characters \
-  -H "Content-Type: application/json" -d '{"name":"Test"}' -i
-```
-
-> PowerShell note: `curl` there is an alias for `Invoke-WebRequest` and the
-> quoting differs. Easiest: use Git Bash, Windows Terminal with real curl,
-> or just use the React UI below.
-
-**H2 console** (peek at the actual tables): http://localhost:8080/h2-console
-— JDBC URL `jdbc:h2:mem:partysheets`, user `sa`, blank password.
 
 ### 1e. Run the tests
 
@@ -324,7 +270,3 @@ built." "How do you handle concurrent updates?" "Where do you put business
 logic and why?" "How did you model X?" "Walk me through a request."
 
 ---
-
-*Built 2026-10-18 as the applied half of the interview-prep plan. Weeks 1–2
-stay on Java/Spring fundamentals + LeetCode; this project is where the
-patterns get used for real.*
