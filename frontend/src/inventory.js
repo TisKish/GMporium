@@ -53,7 +53,11 @@ import {
  * slot accepts. Read one line as a sentence: "the HEAD slot accepts
  * GEAR + HEAD". That is the helmet example: a GEAR helmet with
  * subcategory HEAD fits, a GEAR rope with subcategory NONE does not,
- * and a WEAPON sword does not either.
+ * and a WEAPON sword does not either. One more rule, the
+ * dual-wielding rule (added 2026-12-05): any one-handed weapon,
+ * WEAPON + MAIN_HAND, also fits OFF_HAND, so a dagger can go in
+ * either hand. A two-handed weapon, WEAPON + TWO_HANDED, still fits
+ * only MAIN_HAND.
  * This table MIRRORS the server's SLOT_RULES in CharacterService.
  * It is only used here to decide what the slot picker offers and what
  * the equip dropdown lists. The server still enforces the real rule,
@@ -238,7 +242,7 @@ export const SLOT_RULES = {
   RING_1: ["TREASURE/RING"],
   RING_2: ["TREASURE/RING"],
   MAIN_HAND: ["WEAPON/MAIN_HAND", "WEAPON/TWO_HANDED"],
-  OFF_HAND: ["WEAPON/OFF_HAND", "GEAR/SHIELD"],
+  OFF_HAND: ["WEAPON/MAIN_HAND", "WEAPON/OFF_HAND", "GEAR/SHIELD"],
 };
 
 // True if this item's (category, subcategory) pair is accepted by this slot.

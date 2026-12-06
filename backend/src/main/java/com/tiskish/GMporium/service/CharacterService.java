@@ -637,6 +637,12 @@ public class CharacterService {
      * answers "no suitable method found for of(...)". The static block
      * below has no such limit, so it works for any number of slots.
      */
+    // One more rule, the dual-wielding rule (added 2026-12-05): any
+    // one-handed weapon, WEAPON + MAIN_HAND, also fits OFF_HAND, so
+    // a dagger can go in either hand. That is the D&D rule that any
+    // one-handed weapon can be held in the off hand. A two-handed
+    // weapon, WEAPON + TWO_HANDED, still fits only MAIN_HAND, so a
+    // greatsword can never go in the off hand.
     private static final Map<EquipmentSlot, Set<SlotFit>> SLOT_RULES = new EnumMap<>(EquipmentSlot.class);
 
     static {
@@ -662,8 +668,10 @@ public class CharacterService {
                 new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)));
         SLOT_RULES.put(EquipmentSlot.MAIN_HAND, Set.of(
                 new SlotFit(ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND),
+                new SlotFit(ItemCategory.WEAPON, ItemSubcategory.OFF_HAND),
                 new SlotFit(ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED)));
         SLOT_RULES.put(EquipmentSlot.OFF_HAND, Set.of(
+                new SlotFit(ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND),
                 new SlotFit(ItemCategory.WEAPON, ItemSubcategory.OFF_HAND),
                 new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHIELD)));
     }
