@@ -57,6 +57,9 @@ export default function CategoryView({ character, category, onChange }) {
   const [sort, setSort] = useState("name");
   const [selectedId, setSelectedId] = useState(null);
   const [equipSlot, setEquipSlot] = useState("MAIN_HAND");
+  // The last error message from the backend, shown at the top of the
+  // screen. Empty when there is no error to show.
+  const [error, setError] = useState("");
 
   /*
    * MUTATE: RUN A BACKEND CHANGE, THEN UPDATE THE SCREEN
