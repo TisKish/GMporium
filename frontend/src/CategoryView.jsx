@@ -11,9 +11,12 @@ import {
   IonGrid,
   IonHeader,
   IonItem,
+  IonLabel,
   IonModal,
   IonRow,
   IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
   IonSelect,
   IonSelectOption,
   IonText,
@@ -57,6 +60,11 @@ export default function CategoryView({ character, category, onChange }) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("name");
   const [selectedId, setSelectedId] = useState(null);
+  // Which tab of the detail sheet is showing: "flavor" (the
+  // description) or "effects" (the in-game rules). It is reset to
+  // flavor every time a different item is opened, so a new sheet never
+  // opens on the tab the last item was left on.
+  const [detailTab, setDetailTab] = useState("flavor");
   const [equipSlot, setEquipSlot] = useState("MAIN_HAND");
   // The last error message from the backend, shown at the top of the
   // screen. Empty when there is no error to show.
@@ -169,6 +177,7 @@ export default function CategoryView({ character, category, onChange }) {
                 className={`invcard ${selectedId === item.id ? "selected" : ""}`}
                 onClick={() => {
                   setSelectedId(item.id);
+                  setDetailTab("flavor");
                   const slots = slotsFor(item);
                   if (slots.length > 0) setEquipSlot(slots[0]);
                 }}
@@ -231,28 +240,49 @@ export default function CategoryView({ character, category, onChange }) {
               </IonText>
               {selected.notes && <p>{selected.notes}</p>}
               {/*
-                DESCRIPTION, EFFECTS, PRICE, AND TAGS
-                -------------------------------------
-                The detail fields: the flavor text in full, then the
-                in-game effects under their own "Effects" heading, then
-                the price in gold (or a dash when nobody entered one),
-                and the tags as small chips. The flavor and effects go
-                through formatText(), so blank lines, line breaks,
-                **bold**, and *italic* typed into the text actually
-                show that way. Each section only appears when the item
-                actually has something to show, so an item with no
-                effects written yet does not get an empty "Effects"
-                heading.
+                FLAVOR / EFFECTS TABS
+                ----------------------
+                The description is split across two tabs instead of
+                one long block: "Flavor" shows the description (what
+                the item is), "Effects" shows the in-game rules (what
+                it does). Only one is visible at a time, so neither
+                turns into a wall of text. The tabs only appear when
+                the item has at least one of the two written; an item
+                with neither gets no tabs at all. A tab with nothing
+                written yet says so plainly instead of showing a
+                blank space, so "No effects written yet" means the
+                item really has no effect text to show.
               */}
-              {selected.description && formatText(selected.description)}
-              {selected.effectText && (
+              {(selected.description || selected.effectText) && (
                 <>
-                  <p>
-                    <strong>Effects</strong>
-                  </p>
-                  {formatText(selected.effectText)}
+                  <IonSegment
+                    value={detailTab}
+                    onIonChange={(e) => setDetailTab(e.detail.value)}
+                  >
+                    <IonSegmentButton value="flavor">
+                      <IonLabel>Flavor</IonLabel>
+                    </IonSegmentButton>
+                    <IonSegmentButton value="effects">
+                      <IonLabel>Effects</IonLabel>
+                    </IonSegmentButton>
+                  </IonSegment>
+                  {detailTab === "flavor"
+                    ? selected.description
+                      ? formatText(selected.description)
+                      : <p>No flavor text written yet.</p>
+                    : selected.effectText
+                      ? formatText(selected.effectText)
+                      : <p>No effects written yet.</p>}
                 </>
               )}
+              {/*
+                PRICE AND TAGS
+                --------------
+                The price in gold (or a dash when nobody entered one),
+                with the stack total beside it when there is more than
+                one, and the tags as small chips. Either one only
+                appears when the item actually has something to show.
+              */}
               <p>
                 Price: {formatPrice(selected.price)}
                 {selected.quantity > 1 && selected.price !== null && selected.price !== undefined &&

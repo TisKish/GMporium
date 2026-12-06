@@ -92,6 +92,11 @@ export default function EquipmentPanel({ character, onChange }) {
   // when no sheet is open. Tapping an equipped item on the doll sets
   // this; closing the sheet (or unequipping) clears it again.
   const [detailItem, setDetailItem] = useState(null);
+  // Which tab of the detail sheet is showing: "flavor" (the
+  // description) or "effects" (the in-game rules). It is reset to
+  // flavor every time a different item is opened, so a new sheet never
+  // opens on the tab the last item was left on.
+  const [detailTab, setDetailTab] = useState("flavor");
 
   /*
    * MUTATE: RUN A BACKEND CHANGE, THEN UPDATE THE SCREEN
@@ -171,11 +176,14 @@ export default function EquipmentPanel({ character, onChange }) {
         className={`dollslot ${item ? "filled" : "empty"}`}
         style={{ gridArea: SLOT_AREAS[slot] }}
         title={item ? "Click to see details" : `Click to equip a ${SLOT_LABELS[slot]} item`}
-        onClick={() =>
-          item
-            ? setDetailItem(item)
-            : setPickSlot(slot)
-        }
+        onClick={() => {
+          if (item) {
+            setDetailItem(item);
+            setDetailTab("flavor");
+          } else {
+            setPickSlot(slot);
+          }
+        }}
       >
         <span className="slotlabel">{SLOT_LABELS[slot]}</span>
         {item ? (
@@ -341,13 +349,40 @@ export default function EquipmentPanel({ character, onChange }) {
                 </p>
               </IonText>
               {detailItem.notes && <p>{detailItem.notes}</p>}
-              {detailItem.description && formatText(detailItem.description)}
-              {detailItem.effectText && (
+              {/*
+                FLAVOR / EFFECTS TABS
+                ----------------------
+                The description is split across two tabs instead of
+                one long block: "Flavor" shows the description (what
+                the item is), "Effects" shows the in-game rules (what
+                it does). Only one is visible at a time, so neither
+                turns into a wall of text. The tabs only appear when
+                the item has at least one of the two written; an item
+                with neither gets no tabs at all. A tab with nothing
+                written yet says so plainly instead of showing a
+                blank space, so "No effects written yet" means the
+                item really has no effect text to show.
+              */}
+              {(detailItem.description || detailItem.effectText) && (
                 <>
-                  <p>
-                    <strong>Effects</strong>
-                  </p>
-                  {formatText(detailItem.effectText)}
+                  <IonSegment
+                    value={detailTab}
+                    onIonChange={(e) => setDetailTab(e.detail.value)}
+                  >
+                    <IonSegmentButton value="flavor">
+                      <IonLabel>Flavor</IonLabel>
+                    </IonSegmentButton>
+                    <IonSegmentButton value="effects">
+                      <IonLabel>Effects</IonLabel>
+                    </IonSegmentButton>
+                  </IonSegment>
+                  {detailTab === "flavor"
+                    ? detailItem.description
+                      ? formatText(detailItem.description)
+                      : <p>No flavor text written yet.</p>
+                    : detailItem.effectText
+                      ? formatText(detailItem.effectText)
+                      : <p>No effects written yet.</p>}
                 </>
               )}
               <p>Price: {formatPrice(detailItem.price)}</p>
