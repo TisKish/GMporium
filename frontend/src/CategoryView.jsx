@@ -26,6 +26,7 @@ import {
   SLOT_LABELS,
   SUBCATEGORY_LABELS,
   formatPrice,
+  formatText,
   slotsFor,
   sortedTags,
 } from "./inventory";
@@ -235,18 +236,21 @@ export default function CategoryView({ character, category, onChange }) {
                 The detail fields: the flavor text in full, then the
                 in-game effects under their own "Effects" heading, then
                 the price in gold (or a dash when nobody entered one),
-                and the tags as small chips. Each section only appears
-                when the item actually has something to show, so an item
-                with no effects written yet does not get an empty
-                "Effects" heading.
+                and the tags as small chips. The flavor and effects go
+                through formatText(), so blank lines, line breaks,
+                **bold**, and *italic* typed into the text actually
+                show that way. Each section only appears when the item
+                actually has something to show, so an item with no
+                effects written yet does not get an empty "Effects"
+                heading.
               */}
-              {selected.description && <p>{selected.description}</p>}
+              {selected.description && formatText(selected.description)}
               {selected.effectText && (
                 <>
                   <p>
                     <strong>Effects</strong>
                   </p>
-                  <p>{selected.effectText}</p>
+                  {formatText(selected.effectText)}
                 </>
               )}
               <p>

@@ -21,6 +21,11 @@ import {
   restaurant,
 } from "ionicons/icons";
 
+// React's element builders, used by formatText() below to turn marked-up
+// text into real on-screen elements (bold, italic, line breaks) without
+// ever injecting raw HTML.
+import { createElement, Fragment } from "react";
+
 /*
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
@@ -333,4 +338,81 @@ export function slotAcceptsText(slot) {
       return `${CATEGORY_LABELS[cat]} ${SUBCATEGORY_LABELS[sub]}`;
     })
     .join(", ");
+}
+
+/*
+ * formatText(text): LITE TEXT FORMATTING FOR DESCRIPTIONS
+ * ------------------------------------------------------
+ * Item descriptions and effects are plain text in the database, but
+ * one flat block of text is hard to read. This lets a little markup
+ * through, typed straight into the text in DBeaver or the homebrew
+ * form:
+ *   - a blank line starts a new paragraph
+ *   - a single line break stays a line break inside the paragraph
+ *   - **double stars** make bold, *single stars* make italic
+ * Example text: "A red liquid in a small glass vial.\n\n**Drink:**
+ * restores *2d4+2* hit points." shows as two paragraphs, with
+ * "Drink:" bold and "2d4+2" italic.
+ *
+ * SAFETY: it never injects raw HTML. The text is split into pieces
+ * first (parseInline() below), and each piece becomes a real React
+ * element built with createElement(). A "<" typed in the text is
+ * shown as a "<", never treated as a tag, so nobody can sneak markup
+ * into the app through an item description.
+ *
+ * It returns an array of <p> elements (one per paragraph), or null
+ * for empty text, so the callers use it as
+ * {item.description && formatText(item.description)}.
+ */
+export function formatText(text) {
+  if (!text) return null;
+  // Windows line endings (\r\n, what DBeaver on Windows stores) are
+  // normalized to plain \n first, so the splitting below works the
+  // same no matter where the text was typed.
+  const clean = String(text).replace(/\r\n?/g, "\n");
+  const paragraphs = clean.split(/\n\s*\n/).filter((p) => p !== "");
+  return paragraphs.map((para, pi) =>
+    createElement(
+      "p",
+      { key: `p${pi}` },
+      // Inside one paragraph, single line breaks become <br />.
+      para.split("\n").flatMap((line, li) =>
+        li === 0 ? parseInline(line, `p${pi}l${li}`) : [createElement("br", { key: `p${pi}b${li}` }), ...parseInline(line, `p${pi}l${li}`)]
+      )
+    )
+  );
+}
+
+/*
+ * parseInline(line, keyPrefix): BOLD AND ITALIC INSIDE ONE LINE
+ * ------------------------------------------------------------
+ * Walks one line of text and splits it into styled pieces. The
+ * pattern looks for **bold** first, then *italic*: each match becomes
+ * a <strong> or <em> element, and the plain text between matches stays
+ * plain. A star with no partner (for example, "2d4 * 2", or a lone
+ * "*" at the end of a line) matches nothing, so it is shown exactly
+ * as typed instead of breaking the line. The keys keep React happy
+ * when a line has several pieces.
+ */
+export function parseInline(line, keyPrefix = "") {
+  const pieces = [];
+  // **bold** needs at least one character that is not a star inside,
+  // and so does *italic*: that is what stops "****" or a lone "*"
+  // from matching. Bold is tried first, so "**words**" never gets
+  // read as two italic marks.
+  const pattern = /\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+  let last = 0;
+  let n = 0;
+  let m;
+  while ((m = pattern.exec(line)) !== null) {
+    if (m.index > last) pieces.push(line.slice(last, m.index));
+    if (m[1] !== undefined) {
+      pieces.push(createElement("strong", { key: `${keyPrefix}s${n++}` }, m[1]));
+    } else {
+      pieces.push(createElement("em", { key: `${keyPrefix}s${n++}` }, m[2]));
+    }
+    last = m.index + m[0].length;
+  }
+  if (last < line.length) pieces.push(line.slice(last));
+  return pieces;
 }

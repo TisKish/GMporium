@@ -23,6 +23,7 @@ import {
   canEquip,
   equippedInSlot,
   formatPrice,
+  formatText,
   slotAcceptsText,
   sortedTags,
 } from "./inventory";
@@ -340,13 +341,13 @@ export default function EquipmentPanel({ character, onChange }) {
                 </p>
               </IonText>
               {detailItem.notes && <p>{detailItem.notes}</p>}
-              {detailItem.description && <p>{detailItem.description}</p>}
+              {detailItem.description && formatText(detailItem.description)}
               {detailItem.effectText && (
                 <>
                   <p>
                     <strong>Effects</strong>
                   </p>
-                  <p>{detailItem.effectText}</p>
+                  {formatText(detailItem.effectText)}
                 </>
               )}
               <p>Price: {formatPrice(detailItem.price)}</p>

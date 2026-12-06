@@ -560,6 +560,7 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
                 <IonTextarea
                   label="Flavor text (optional)"
                   labelPlacement="stacked"
+                  placeholder="What the item is. **bold** and *italic* work, blank lines make new paragraphs"
                   rows={3}
                   value={form.description}
                   onIonInput={(e) => setForm({ ...form, description: e.detail.value ?? "" })}
@@ -569,7 +570,7 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
                 <IonTextarea
                   label="Effects (optional)"
                   labelPlacement="stacked"
-                  placeholder="What the item does in the game"
+                  placeholder="What the item does in the game. **bold** and *italic* work, blank lines make new paragraphs"
                   rows={3}
                   value={form.effectText}
                   onIonInput={(e) => setForm({ ...form, effectText: e.detail.value ?? "" })}
