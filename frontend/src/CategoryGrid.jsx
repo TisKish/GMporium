@@ -28,6 +28,8 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
+// The "+" icon for the Add item tile, from the ionicons icon set.
+import { add } from "ionicons/icons";
 import { api } from "./api";
 import {
   CATEGORIES,
@@ -239,6 +241,38 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
               </IonCard>
             </IonCol>
           ))}
+
+          {/*
+            THE ADD ITEM TILE (LAST TILE IN THE GRID)
+            ----------------------------------------
+            The twelfth tile, so the grid fills out evenly: 11
+            categories plus this one makes 6 rows of 2, with no
+            lone tile hanging at the bottom. It looks like the
+            other tiles on purpose (same card, same icon-above-name
+            layout) but its "+" icon and "Add item" name mark it as
+            an action, not a category. Tapping it opens the same
+            Add Item sheet the old button opened: search the catalog
+            or add a homebrew item, and it lands in its own category.
+            The subtitle line is there so this card is exactly the
+            same height as the category tiles.
+          */}
+          <IonCol size="6">
+            <IonCard
+              className="catcard"
+              onClick={() => {
+                setAddTab("search");
+                setCatalogQuery("");
+                setCatalogQty(1);
+                setShowAdd(true);
+              }}
+            >
+              <IonCardHeader>
+                <IonIcon icon={add} className="caticon" />
+                <IonCardTitle>Add item</IonCardTitle>
+                <IonCardSubtitle>Catalog or homebrew</IonCardSubtitle>
+              </IonCardHeader>
+            </IonCard>
+          </IonCol>
         </IonRow>
       </IonGrid>
 
@@ -261,25 +295,6 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
       </IonText>
 
       {error && <p className="error">{error}</p>}
-
-      {/*
-        THE ADD ITEM BUTTON
-        -------------------
-        Opens the Add Item sheet below. It lives here, on the whole
-        inventory, so you add from the grid and the item lands in its
-        own category, instead of adding from inside one category.
-      */}
-      <IonButton
-        expand="block"
-        onClick={() => {
-          setAddTab("search");
-          setCatalogQuery("");
-          setCatalogQty(1);
-          setShowAdd(true);
-        }}
-      >
-        Add item
-      </IonButton>
 
       {/*
         THE ADD-ITEM SHEET (MODAL)
