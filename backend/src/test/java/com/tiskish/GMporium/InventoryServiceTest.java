@@ -145,6 +145,20 @@ class InventoryServiceTest {
         }
 
         @Test
+        void offHandWeaponMustBeLight() {
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON, null, null,
+                                List.of("light"));
+                PlayerCharacter updated = service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND);
+                assertEquals(EquipmentSlot.OFF_HAND,
+                                updated.getItems().get(0).getEquippedSlot());
+                InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(sword.getId(), EquipmentSlot.OFF_HAND));
+        }
+
+        @Test
         void unequipClearsSlot() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 // A helmet that can actually go on the head: GEAR + HEAD.

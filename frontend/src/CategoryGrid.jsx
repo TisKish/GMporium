@@ -1,16 +1,40 @@
+import { useEffect, useState } from "react";
 import {
+  IonButton,
+  IonButtons,
   IonCard,
   IonCardHeader,
   IonCardSubtitle,
   IonCardTitle,
   IonCol,
+  IonContent,
   IonGrid,
-  IonIcon,
-  IonProgressBar,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonModal,
   IonRow,
+  IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
   IonText,
+  IonTextarea,
+  IonTitle,
+  IonToolbar,
 } from "@ionic/react";
-import { CATEGORIES, CATEGORY_ICONS, CATEGORY_LABELS } from "./inventory";
+import { api } from "./api";
+import {
+  CATEGORIES,
+  CATEGORY_ICONS,
+  CATEGORY_LABELS,
+  RARITIES,
+  SUBCATEGORIES_BY_CATEGORY,
+  SUBCATEGORY_LABELS,
+} from "./inventory";
 
 /*
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
@@ -30,12 +54,120 @@ import { CATEGORIES, CATEGORY_ICONS, CATEGORY_LABELS } from "./inventory";
  * can open it and add the first item in that category.
  *
  * Tapping a tile calls onSelect(category). App.jsx listens for that
- * and opens the CategoryView screen for that one category. This file
- * does not fetch anything and does not change anything: it only reads
- * the character it was given and shows the counts.
+ * and opens the CategoryView screen for that one category.
+ *
+ * ADDING ITEMS LIVES HERE, NOT IN THE CATEGORIES
+ * ----------------------------------------------
+ * The "Add item" button is on this screen, the whole inventory, not
+ * inside one category. That is deliberate: adding from here searches
+ * the whole catalog at once, and each result shows a chip with the
+ * category it will land in, so you can tell a weapon from a potion
+ * before you add it. Once added, the item goes to its own category:
+ * a catalog item keeps the category it has in the catalog, and a
+ * homebrew item goes to the category picked in its form. The tiles
+ * above update their counts as soon as the backend answers, so you
+ * can see where the item landed. The add sheet itself is the modal
+ * at the bottom of this file, with the same two tabs as before:
+ * search the shared catalog, or add a homebrew item of your own.
  */
 
-export default function CategoryGrid({ character, onSelect }) {
+export default function CategoryGrid({ character, onSelect, onChange }) {
+  // showAdd: the Add Item sheet is open. addTab: which half of it is
+  // showing, "search" (the item catalog) or "homebrew" (your own item).
+  const [showAdd, setShowAdd] = useState(false);
+  const [addTab, setAddTab] = useState("search");
+  // The catalog search: what was typed, what came back, and how many
+  // of a picked item to add. The search runs on a short delay (see the
+  // effect below), so typing does not fire a request per keystroke.
+  // There is no category here: the search covers the whole catalog,
+  // and each result carries its own category chip.
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogResults, setCatalogResults] = useState([]);
+  const [catalogQty, setCatalogQty] = useState(1);
+  const [error, setError] = useState("");
+  // The homebrew form. The category starts as MISC, the catch-all:
+  // with no category screen to inherit from, the picker below is
+  // where the category is chosen, and MISC is the honest default
+  // until you pick one. Tags are typed as one line, separated by
+  // commas ("healing, magical"), and split into a list on submit.
+  const [form, setForm] = useState({
+    name: "",
+    quantity: 1,
+    category: "MISC",
+    subcategory: "NONE",
+    weight: 0,
+    rarity: "COMMON",
+    description: "",
+    price: "",
+    tags: "",
+    notes: "",
+  });
+
+  /*
+   * MUTATE: RUN A BACKEND CHANGE, THEN UPDATE THE SCREEN
+   * ---------------------------------------------------
+   * Every change (here: adding an item) goes through this helper.
+   * It calls the backend function it was given, waits for the updated
+   * character to come back, and hands it to onChange() in App.jsx,
+   * which swaps the new character into the list. That is how the
+   * tiles above update their counts without re-fetching everything.
+   * If the backend says no (for example, a 403 because the item is
+   * not yours), the error message is shown at the top instead of
+   * crashing.
+   */
+  async function mutate(fn) {
+    setError("");
+    try {
+      onChange(await fn());
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    }
+  }
+
+  // Search the whole catalog as you type, on a short delay so typing
+  // does not fire a request per keystroke. An empty search browses
+  // the catalog: the first 20 entries, alphabetical, across every
+  // category. No category is passed, so the backend searches them all.
+  useEffect(() => {
+    if (!showAdd || addTab !== "search") return;
+    const timer = setTimeout(async () => {
+      try {
+        setCatalogResults(await api.searchCatalog(catalogQuery));
+      } catch (e) {
+        setError(e.message);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [showAdd, addTab, catalogQuery]);
+
+  /*
+   * ADD ITEM: THE HOMEBREW FORM SUBMIT
+   * ----------------------------------
+   * Runs when the "Add" button in the homebrew form is pressed. It
+   * sends the form to the backend, then resets the form (ready for
+   * the next item) and closes the sheet. The new item lands in the
+   * category picked in the form, because that is what is sent.
+   */
+  async function addItem(e) {
+    e.preventDefault();
+    await mutate(() =>
+      api.addItem(character.id, {
+        ...form,
+        quantity: Number(form.quantity),
+        weight: Number(form.weight),
+        // An empty price box sends null ("price unknown"), not 0:
+        // 0 would mean the item is free. The tags line is split on
+        // commas into a list, with empty pieces dropped.
+        price: form.price === "" ? null : Number(form.price),
+        tags: form.tags.split(",").map((s) => s.trim()).filter((s) => s !== ""),
+      })
+    );
+    setForm({ name: "", quantity: 1, category: "MISC", subcategory: "NONE", weight: 0, rarity: "COMMON", description: "", price: "", tags: "", notes: "" });
+    setShowAdd(false);
+  }
+
   /*
    * COUNTING ITEMS PER CATEGORY
    * ---------------------------
@@ -125,6 +257,333 @@ export default function CategoryGrid({ character, onSelect }) {
           {overCapacity && " — encumbered!"}
         </p>
       </IonText>
+
+      {error && <p className="error">{error}</p>}
+
+      {/*
+        THE ADD ITEM BUTTON
+        -------------------
+        Opens the Add Item sheet below. It lives here, on the whole
+        inventory, so you add from the grid and the item lands in its
+        own category, instead of adding from inside one category.
+      */}
+      <IonButton
+        expand="block"
+        onClick={() => {
+          setAddTab("search");
+          setCatalogQuery("");
+          setCatalogQty(1);
+          setShowAdd(true);
+        }}
+      >
+        Add item
+      </IonButton>
+
+      {/*
+        THE ADD-ITEM SHEET (MODAL)
+        --------------------------
+        Opens when you tap "Add item". Two tabs, picked with the
+        segmented control at the top:
+        - "Search items": search the shared catalog of standard items
+          across ALL categories. Typing narrows the list; an empty
+          search browses the first 20 entries, alphabetical. Each
+          result shows only its name plus a chip with the category it
+          will land in (Weapons, Potions, and so on), so you know
+          where it is going before you add it. Tapping Add copies
+          that item into this character's inventory, keeping the
+          category it has in the catalog, with its description,
+          price, and tags already filled in.
+        - "Homebrew": your own item, typed in by hand. The category
+          starts as Misc, so pick the right one in the form: the item
+          lands in the category you choose. Submitting calls
+          addItem() above, which sends it to the backend and closes
+          this sheet.
+      */}
+      <IonModal isOpen={showAdd} onDidDismiss={() => setShowAdd(false)}>
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>Add item</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={() => setShowAdd(false)}>Cancel</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <IonSegment
+            value={addTab}
+            onIonChange={(e) => setAddTab(e.detail.value)}
+          >
+            <IonSegmentButton value="search">
+              <IonLabel>Search items</IonLabel>
+            </IonSegmentButton>
+            <IonSegmentButton value="homebrew">
+              <IonLabel>Homebrew</IonLabel>
+            </IonSegmentButton>
+          </IonSegment>
+
+          {addTab === "search" && (
+            <>
+              {/*
+                CATALOG SEARCH
+                --------------
+                The search bar filters the whole catalog by name as
+                you type (with a short delay, so it does not search on
+                every keystroke). The quantity box says how many of
+                the item to add when you tap its Add button. Each
+                result shows only the name and a chip with its
+                category, on purpose: the price, description, and tags
+                are not needed to pick the right item, and they still
+                show on the item's detail sheet once it is in your
+                inventory.
+              */}
+              <IonSearchbar
+                value={catalogQuery}
+                debounce={150}
+                showClearButton="focus"
+                placeholder="Search all items..."
+                onIonInput={(e) => setCatalogQuery(e.detail.value ?? "")}
+              />
+              <IonItem>
+                <IonInput
+                  label="How many"
+                  labelPlacement="stacked"
+                  type="number"
+                  min="1"
+                  value={catalogQty}
+                  onIonInput={(e) => setCatalogQty(e.detail.value ?? 1)}
+                />
+              </IonItem>
+              {catalogResults.length === 0 && (
+                <IonText color="medium">
+                  <p>
+                    {catalogQuery
+                      ? "No items match that search."
+                      : "Nothing in the catalog yet."}
+                  </p>
+                </IonText>
+              )}
+              <IonList>
+                {catalogResults.map((entry) => (
+                  <IonItem key={entry.id}>
+                    <IonLabel>
+                      <h2>
+                        {entry.name}
+                      </h2>
+                      {/*
+                        THE CATEGORY CHIP
+                        -----------------
+                        One chip saying which category this item will
+                        land in when added (Weapons, Potions, and so
+                        on). It reuses the tag chip style, so it reads
+                        the same way tags do. The category comes from
+                        the catalog entry itself, and adding keeps it:
+                        the backend copies the catalog category, so
+                        this chip is a promise of where the item goes.
+                      */}
+                      <div className="tagrow">
+                        <span className="tagchip">
+                          {CATEGORY_LABELS[entry.category] || entry.category}
+                        </span>
+                      </div>
+                    </IonLabel>
+                    <IonButton
+                      slot="end"
+                      onClick={async () => {
+                        const ok = await mutate(() =>
+                          api.addFromCatalog(character.id, entry.id, Number(catalogQty) || 1)
+                        );
+                        if (ok) setShowAdd(false);
+                      }}
+                    >
+                      Add
+                    </IonButton>
+                  </IonItem>
+                ))}
+              </IonList>
+            </>
+          )}
+
+          {addTab === "homebrew" && (
+          <>
+          {/*
+            THE FORM FIELDS, IN ORDER
+            -------------------------
+            Name (required), quantity, category, subcategory, weight
+            per unit, rarity, description, price in gold, tags
+            (comma-separated), and notes (optional). The category and
+            subcategory together decide which slot the item can go into
+            later, so they are the two fields to get right: a helmet is
+            GEAR + HEAD, a shield is GEAR + SHIELD. Changing the
+            category resets the subcategory to the first sensible one
+            for the new category, so the two can never disagree.
+          */}
+          <form onSubmit={addItem}>
+            <IonList>
+              <IonItem>
+                <IonInput
+                  label="Item name"
+                  labelPlacement="stacked"
+                  required
+                  value={form.name}
+                  onIonInput={(e) => setForm({ ...form, name: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Quantity"
+                  labelPlacement="stacked"
+                  type="number"
+                  min="1"
+                  value={form.quantity}
+                  onIonInput={(e) =>
+                    setForm({ ...form, quantity: e.detail.value ?? 1 })
+                  }
+                />
+              </IonItem>
+              <IonItem>
+                <IonSelect
+                  label="Category"
+                  labelPlacement="stacked"
+                  value={form.category}
+                  onIonChange={(e) => {
+                    const nextCat = e.detail.value;
+                    setForm({
+                      ...form,
+                      category: nextCat,
+                      subcategory: (SUBCATEGORIES_BY_CATEGORY[nextCat] || ["NONE"])[0],
+                    });
+                  }}
+                  interface="action-sheet"
+                >
+                  {CATEGORIES.map((c) => (
+                    <IonSelectOption key={c} value={c}>
+                      {CATEGORY_LABELS[c]}
+                    </IonSelectOption>
+                  ))}
+                </IonSelect>
+              </IonItem>
+              {/*
+                SUBCATEGORY PICKER
+                ------------------
+                The finer kind inside the chosen category. This is what
+                decides which paper-doll slot the item can go into: a
+                helmet is GEAR with subcategory HEAD, a shield is GEAR
+                with subcategory SHIELD. The options change with the
+                category above, so you are never offered HEAD for a
+                potion. Changing the category resets this to the first
+                sensible subcategory for the new category.
+              */}
+              <IonItem>
+                <IonSelect
+                  label="Subcategory"
+                  labelPlacement="stacked"
+                  value={form.subcategory}
+                  onIonChange={(e) => setForm({ ...form, subcategory: e.detail.value })}
+                  interface="action-sheet"
+                >
+                  {(SUBCATEGORIES_BY_CATEGORY[form.category] || ["NONE"]).map((s) => (
+                    <IonSelectOption key={s} value={s}>
+                      {SUBCATEGORY_LABELS[s]}
+                    </IonSelectOption>
+                  ))}
+                </IonSelect>
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Weight (lb each)"
+                  labelPlacement="stacked"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  value={form.weight}
+                  onIonInput={(e) =>
+                    setForm({ ...form, weight: e.detail.value ?? 0 })
+                  }
+                />
+              </IonItem>
+              <IonItem>
+                <IonSelect
+                  label="Rarity"
+                  labelPlacement="stacked"
+                  value={form.rarity}
+                  onIonChange={(e) => setForm({ ...form, rarity: e.detail.value })}
+                  interface="action-sheet"
+                >
+                  {RARITIES.map((r) => (
+                    <IonSelectOption key={r} value={r}>
+                      {r.charAt(0) + r.slice(1).toLowerCase().replace("_", " ")}
+                    </IonSelectOption>
+                  ))}
+                </IonSelect>
+              </IonItem>
+              {/*
+                DESCRIPTION, PRICE, AND TAGS
+                ----------------------------
+                The detail-sheet fields, filled in here when the item is
+                created:
+                - Description: a few words about what the item is, shown
+                  in full when you tap the item.
+                - Price: what it costs in gold pieces. Leave it blank
+                  when the price is unknown: blank means "unknown", not
+                  "free".
+                - Tags: short labels, typed as one line separated by
+                  commas ("healing, magical"). The submit handler above
+                  splits this line into a list before sending it.
+              */}
+              <IonItem>
+                <IonTextarea
+                  label="Description (optional)"
+                  labelPlacement="stacked"
+                  rows={3}
+                  value={form.description}
+                  onIonInput={(e) => setForm({ ...form, description: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Price (gold, optional)"
+                  labelPlacement="stacked"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.price}
+                  onIonInput={(e) => setForm({ ...form, price: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Tags (optional, comma-separated)"
+                  labelPlacement="stacked"
+                  placeholder="healing, magical"
+                  value={form.tags}
+                  onIonInput={(e) => setForm({ ...form, tags: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Notes (optional)"
+                  labelPlacement="stacked"
+                  value={form.notes}
+                  onIonInput={(e) => setForm({ ...form, notes: e.detail.value ?? "" })}
+                />
+              </IonItem>
+            </IonList>
+            {/*
+              THE ADD BUTTON
+              --------------
+              Submits the form, which runs addItem() above: the item is
+              sent to the backend, the form resets, and this modal
+              closes. The new item appears on its category's tile, and
+              opening that tile shows it in the grid.
+            */}
+            <IonButton expand="block" type="submit" style={{ marginTop: "1rem" }}>
+              Add
+            </IonButton>
+          </form>
+          </>
+          )}
+        </IonContent>
+      </IonModal>
     </div>
   );
 }

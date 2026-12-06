@@ -723,6 +723,16 @@ public class CharacterService {
             throw new IllegalArgumentException(
                     "A " + item.getCategory() + " (" + item.getSubcategory() + ") cannot go in the " + slot + " slot");
         }
+        // THE DUAL-WIELDING RULE (added 2026-12-05): a weapon in the
+        // off hand must have the "light" tag. That is the D&D rule
+        // that only light weapons can be dual-wielded: a dagger can
+        // go in either hand, but a longsword cannot go in the off
+        // hand. Shields are GEAR, not a weapon, so they are not
+        // affected by this check.
+        if (slot == EquipmentSlot.OFF_HAND && item.getCategory() == ItemCategory.WEAPON && !hasTag(item, "light")) {
+            throw new IllegalArgumentException(
+                    "Only light weapons can go in the off hand: \"" + item.getName() + "\" has no \"light\" tag");
+        }
         PlayerCharacter c = item.getCharacter();
         boolean isWeaponSlot = WEAPON_SLOTS.contains(slot);
         c.getItems().stream()
@@ -741,6 +751,19 @@ public class CharacterService {
         // Armor records no set (null), because armor is shared.
         item.setEquippedSet(isWeaponSlot ? c.getActiveWeaponSet() : null);
         return c;
+    }
+
+    // HELPER: hasTag()
+    // ---------------
+    // True when this item carries a tag with the given name, ignoring
+    // upper and lower case. Used by equipItem() above for the
+    // dual-wielding rule: a weapon in the off hand must be light.
+    // The case does not matter because a tag typed in by hand (in
+    // DBeaver, say) is not always lower case, while the app itself
+    // always stores tags lower case.
+    private boolean hasTag(InventoryItem item, String name) {
+        return item.getTags() != null
+                && item.getTags().stream().anyMatch(t -> t.getName() != null && t.getName().equalsIgnoreCase(name));
     }
 
     /*

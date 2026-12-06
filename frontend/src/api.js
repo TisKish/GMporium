@@ -131,7 +131,8 @@ export const api = {
     request(`/api/items/${id}/use`, { method: "POST" }),
 
   // Search the shared item catalog (the standard items). An empty
-  // query browses the given category instead. Returns up to 20
+  // query browses instead: with a category it browses that category,
+  // without one it browses the whole catalog. Returns up to 20
   // entries, each with its description, price, and tags.
   searchCatalog: (query, category) =>
     request(

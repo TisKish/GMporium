@@ -45,8 +45,12 @@ import { CATEGORY_LABELS } from "./inventory";
  *      party, so they pick whose inventory or equipment to open.
  *   4. Category grid. Seven tiles (Weapons, Armor, Consumables, Gear,
  *      Tools, Treasure, Misc). Every item lives on exactly one tile.
+ *      The "Add item" button lives here too, on the whole inventory:
+ *      it searches the whole catalog at once, each result shows a
+ *      chip with the category it will land in, and the item goes to
+ *      its own category when added.
  *   5. Category view. The items in that one category, with search,
- *      sort, detail, equip / use / drop, and add-item.
+ *      sort, detail, equip / use / drop. Adding is not done here.
  *   6. Equipment. The paper doll: one box per slot, showing what is
  *      currently worn or held. Tap an equipped item to unequip it,
  *      tap an empty slot to pick something that fits.
@@ -394,7 +398,7 @@ export default function App() {
                       <IonCardHeader>
                         <IonCardTitle>Inventory</IonCardTitle>
                         <IonCardSubtitle>
-                          {totalItems} {totalItems === 1 ? "item" : "items"} in your backpack
+                          {totalItems} {totalItems === 1 ? "item" : "items"} · Weapons, armor, potions, gear, tools, treasure
                         </IonCardSubtitle>
                       </IonCardHeader>
                     </IonCard>
@@ -402,14 +406,14 @@ export default function App() {
                       <IonCardHeader>
                         <IonCardTitle>Equipment</IonCardTitle>
                         <IonCardSubtitle>
-                          Currently equipped
+                          Paper doll · what is worn and held, slot by slot
                         </IonCardSubtitle>
                       </IonCardHeader>
                     </IonCard>
                   </>
                 )}
                 <p className="muted small">
-                  ALPHA version 0.001
+                  Character sheets, hit points, and resources are paused for now. This app is inventory only.
                 </p>
               </div>
             )}
@@ -453,8 +457,10 @@ export default function App() {
               Seven tiles, one per item category. Tapping a tile opens
               the CategoryView screen for that category. The grid itself
               is in CategoryGrid.jsx; this block only hands it the
-              selected character and tells it what to do when a tile
-              is tapped (remember the category, show the category screen).
+              selected character, tells it what to do when a tile
+              is tapped (remember the category, show the category screen),
+              and gives it handleChange() so the "Add item" button on
+              the grid can swap in the updated character after an add.
             */}
             {screen === "categories" && selected && (
               <CategoryGrid
@@ -463,6 +469,7 @@ export default function App() {
                   setSelectedCategory(cat);
                   setScreen("category");
                 }}
+                onChange={handleChange}
               />
             )}
 
@@ -470,10 +477,12 @@ export default function App() {
               THE CATEGORY VIEW
               -----------------
               The items in the one selected category, with search, sort,
-              detail, equip / use / drop, and add-item. The view itself
-              is in CategoryView.jsx; this block only hands it the
-              selected character and category, plus handleChange() so
-              it can swap in the updated character after a change.
+              detail, equip / use / drop. Adding items is not done
+              here: the "Add item" button lives on the category grid.
+              The view itself is in CategoryView.jsx; this block only
+              hands it the selected character and category, plus
+              handleChange() so it can swap in the updated character
+              after a change.
             */}
             {screen === "category" && selected && selectedCategory && (
               <CategoryView

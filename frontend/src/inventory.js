@@ -249,7 +249,23 @@ export const SLOT_RULES = {
 // An item with no subcategory stored (older data) is treated as NONE.
 export function canEquip(item, slot) {
   const pair = `${item.category}/${item.subcategory || "NONE"}`;
-  return (SLOT_RULES[slot] || []).includes(pair);
+  if (!(SLOT_RULES[slot] || []).includes(pair)) return false;
+  // THE DUAL-WIELDING RULE (added 2026-12-05): a weapon in the off
+  // hand must have the "light" tag. That is the D&D rule that only
+  // light weapons can be dual-wielded: a dagger can go in either
+  // hand, but a longsword cannot go in the off hand. Shields are
+  // GEAR, not a weapon, so they are not affected. Tag names are
+  // compared without caring about upper or lower case, because a tag
+  // typed in by hand is not always lower case. Tags here may be
+  // objects ({id, name}) or plain strings, so both shapes are handled.
+  if (slot === "OFF_HAND" && item.category === "WEAPON") {
+    const tags = item.tags || [];
+    return tags.some((t) => {
+      const name = typeof t === "string" ? t : t?.name;
+      return typeof name === "string" && name.toLowerCase() === "light";
+    });
+  }
+  return true;
 }
 
 // The two hand slots are the only ones with weapon sets: each holds
