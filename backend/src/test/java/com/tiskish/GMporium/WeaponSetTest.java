@@ -73,7 +73,7 @@ class WeaponSetTest {
                         ItemSubcategory subcategory, double weight) {
                 return service.addItem(c.getId(), name, 1, null,
                                 ItemCategory.WEAPON, subcategory, weight, Rarity.COMMON,
-                                null, null, List.of());
+                                null, null, null, List.of());
         }
 
         /*
@@ -198,7 +198,7 @@ class WeaponSetTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem shield = service.addItem(c.getId(), "Shield", 1, null,
                                 ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON,
-                                null, null, List.of());
+                                null, null, null, List.of());
                 InventoryItem dagger = addWeapon(c, "Dagger", ItemSubcategory.OFF_HAND, 1);
                 service.equipItem(shield.getId(), EquipmentSlot.OFF_HAND);
                 service.switchWeaponSet(c.getId(), 2);
@@ -230,7 +230,7 @@ class WeaponSetTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
                                 ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON,
-                                null, null, List.of());
+                                null, null, null, List.of());
                 service.equipItem(helm.getId(), EquipmentSlot.HEAD);
                 service.switchWeaponSet(c.getId(), 2);
                 PlayerCharacter onTwo = service.switchWeaponSet(c.getId(), 1);

@@ -195,8 +195,9 @@ public class CharacterController {
      * what later decides whether it can go in the head slot. If the
      * subcategory is left out, the service fills in NONE (or MAIN_HAND
      * for a weapon). It also carries the detail-sheet fields: a
-     * description, a price in gold, and the tag names (the service
-     * cleans the tags up and reuses tag rows that already exist).
+     * description (the flavor text), the in-game effects, a price in
+     * gold, and the tag names (the service cleans the tags up and
+     * reuses tag rows that already exist).
      * Like every other mutation in this app, it returns the updated
      * character (not just the new item) so the UI can swap it straight
      * in. Same ownership check as damage(), inside the service.
@@ -208,7 +209,7 @@ public class CharacterController {
         return service.addItem(id, body.name(), body.quantity(), body.notes(),
                 body.category(), body.subcategory(),
                 body.weight() == null ? 0 : body.weight(), body.rarity(),
-                body.description(), body.price(), body.tags())
+                body.description(), body.effectText(), body.price(), body.tags())
                 .getCharacter();
     }
 
@@ -217,8 +218,8 @@ public class CharacterController {
      * --------------------------------------------------------------
      * Add a catalog item to a character's backpack. The request body
      * carries only the catalog entry's id and how many of it: the
-     * service copies the name, price, description, and tags from the
-     * catalog itself. Like addItem() above, it returns the updated
+     * service copies the name, price, description, effect text, and
+     * tags from the catalog itself. Like addItem() above, it returns the updated
      * character (not just the new item) so the UI can swap it straight
      * in. Same ownership check as addItem(), inside the service.
      */

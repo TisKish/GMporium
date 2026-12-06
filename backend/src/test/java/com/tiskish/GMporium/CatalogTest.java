@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -100,7 +101,7 @@ class CatalogTest {
      */
     private CatalogItem findCatalog(String name) {
         return catalog.findByNameContainingIgnoreCaseOrderByNameAsc(
-                name, org.springframework.data.domain.PageRequest.of(0, 20))
+                name, PageRequest.of(0, 20))
                 .stream().filter(e -> e.getName().equals(name)).findFirst().orElseThrow();
     }
 
@@ -127,7 +128,7 @@ class CatalogTest {
     void searchFindsByNameIgnoringCase() {
         List<CatalogItem> found = catalog
                 .findByNameContainingIgnoreCaseOrderByNameAsc(
-                        "sword", org.springframework.data.domain.PageRequest.of(0, 20));
+                        "sword", PageRequest.of(0, 20));
         List<String> names = found.stream().map(CatalogItem::getName).toList();
         assertTrue(names.contains("Longsword"));
         assertTrue(names.contains("Shortsword"));
@@ -146,7 +147,7 @@ class CatalogTest {
         List<CatalogItem> found = catalog
                 .findByNameContainingIgnoreCaseAndCategoryOrderByNameAsc(
                         "healing", ItemCategory.POTION,
-                        org.springframework.data.domain.PageRequest.of(0, 20));
+                        PageRequest.of(0, 20));
         List<String> names = found.stream().map(CatalogItem::getName).toList();
         assertEquals(2, found.size());
         assertTrue(names.contains("Healing Potion"));
@@ -176,6 +177,26 @@ class CatalogTest {
         assertEquals(sword.getSubcategory(), added.getSubcategory());
         assertTrue(added.getTags().stream().map(tag -> tag.getName()).toList().contains("melee"));
         assertTrue(catalog.findById(sword.getId()).isPresent());
+    }
+
+    /*
+     * TEST: addFromCatalogCopiesTheEffectText()
+     * ----------------------------------------
+     * The catalog entry's effect text must travel with the copy, just
+     * like its description: the detail sheet shows the Effects section
+     * for a catalog item too. The seeded longsword has no effect text
+     * yet, so this test writes one onto the entry first, then adds it
+     * and checks the copy carries it (and the description beside it).
+     */
+    @Test
+    void addFromCatalogCopiesTheEffectText() {
+        PlayerCharacter c = newCharacter("Test");
+        CatalogItem sword = findCatalog("Longsword");
+        sword.setEffectText("Versatile (1d10).");
+        catalog.save(sword);
+        InventoryItem added = service.addFromCatalog(c.getId(), sword.getId(), 1);
+        assertEquals("Versatile (1d10).", added.getEffectText());
+        assertEquals(sword.getDescription(), added.getDescription());
     }
 
     /*

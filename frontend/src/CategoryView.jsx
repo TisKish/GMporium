@@ -230,15 +230,25 @@ export default function CategoryView({ character, category, onChange }) {
               </IonText>
               {selected.notes && <p>{selected.notes}</p>}
               {/*
-                DESCRIPTION, PRICE, AND TAGS
-                ----------------------------
-                The detail fields: the description in full, the price
-                in gold (or a dash when nobody entered one), and the
-                tags as small chips. Each section only appears when the
-                item actually has something to show, so an item with no
-                description yet does not get an empty heading.
+                DESCRIPTION, EFFECTS, PRICE, AND TAGS
+                -------------------------------------
+                The detail fields: the flavor text in full, then the
+                in-game effects under their own "Effects" heading, then
+                the price in gold (or a dash when nobody entered one),
+                and the tags as small chips. Each section only appears
+                when the item actually has something to show, so an item
+                with no effects written yet does not get an empty
+                "Effects" heading.
               */}
               {selected.description && <p>{selected.description}</p>}
+              {selected.effectText && (
+                <>
+                  <p>
+                    <strong>Effects</strong>
+                  </p>
+                  <p>{selected.effectText}</p>
+                </>
+              )}
               <p>
                 Price: {formatPrice(selected.price)}
                 {selected.quantity > 1 && selected.price !== null && selected.price !== undefined &&

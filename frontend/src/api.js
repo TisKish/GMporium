@@ -142,8 +142,8 @@ export const api = {
 
   // Add a catalog item to a character's inventory. Only the catalog
   // entry's id and the quantity travel: the backend copies the name,
-  // price, description, and tags from the catalog itself. Returns the
-  // updated character.
+  // price, description, effect text, and tags from the catalog itself.
+  // Returns the updated character.
   addFromCatalog: (characterId, catalogItemId, quantity) =>
     request(`/api/characters/${characterId}/items/from-catalog`, {
       method: "POST",

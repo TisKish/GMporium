@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,7 +72,7 @@ class InventoryServiceTest {
          */
         private InventoryItem addItem(PlayerCharacter c, String name, ItemCategory category, double weight) {
                 return service.addItem(c.getId(), name, 1, null, category, ItemSubcategory.NONE, weight, Rarity.COMMON,
-                                null, null, List.of());
+                                null, null, null, List.of());
         }
 
         /*
@@ -130,6 +131,14 @@ class InventoryServiceTest {
                                 () -> service.equipItem(potion.getId(), EquipmentSlot.MAIN_HAND));
         }
 
+        /*
+         * TEST: oneHandedWeaponFitsEitherHand()
+         * -----------------------------------
+         * Dual-wielding: any one-handed weapon (WEAPON + MAIN_HAND) fits
+         * the off hand as well as the main hand, so a dagger can go in
+         * either. A two-handed weapon still fits only the main hand: a
+         * greatsword in the off hand must be rejected.
+         */
         @Test
         void oneHandedWeaponFitsEitherHand() {
                 PlayerCharacter c = newCharacter("Test", 10);
@@ -138,17 +147,26 @@ class InventoryServiceTest {
                 assertEquals(EquipmentSlot.OFF_HAND,
                                 updated.getItems().get(0).getEquippedSlot());
                 InventoryItem greatsword = service.addItem(c.getId(), "Greatsword", 1, null,
-                                ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON, null, null,
+                                ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON, null, null, null,
                                 List.of());
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(greatsword.getId(), EquipmentSlot.OFF_HAND));
         }
 
+        /*
+         * TEST: offHandWeaponMustBeLight()
+         * -------------------------------
+         * The dual-wielding rule: a weapon in the off hand must have the
+         * "light" tag. A dagger tagged light fits the off hand, the same
+         * dagger without the tag is rejected, and a shield needs no tag
+         * at all (it is GEAR, not a weapon). The shield case is covered
+         * by the shield test below, which still passes with the rule on.
+         */
         @Test
         void offHandWeaponMustBeLight() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
-                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON, null, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON, null, null, null,
                                 List.of("light"));
                 PlayerCharacter updated = service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND);
                 assertEquals(EquipmentSlot.OFF_HAND,
@@ -164,7 +182,7 @@ class InventoryServiceTest {
                 // A helmet that can actually go on the head: GEAR + HEAD.
                 // (The old helper passes NONE, and NONE fits no slot.)
                 InventoryItem helm = service.addItem(c.getId(), "Helmet", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.HEAD, 2, Rarity.COMMON, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 2, Rarity.COMMON, null, null, null, List.of());
                 service.equipItem(helm.getId(), EquipmentSlot.HEAD);
                 PlayerCharacter updated = service.unequipItem(helm.getId());
                 assertNull(updated.getItems().get(0).getEquippedSlot());
@@ -180,7 +198,8 @@ class InventoryServiceTest {
         void useConsumableDecrementsAndRemovesAtZero() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem potions = service.addItem(c.getId(), "Healing Potion", 2, null,
-                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null, null, List.of());
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null, null, null,
+                                List.of());
                 PlayerCharacter afterOne = service.useItem(potions.getId());
                 assertEquals(1, afterOne.getItems().get(0).getQuantity());
                 PlayerCharacter afterTwo = service.useItem(potions.getId());
@@ -210,7 +229,7 @@ class InventoryServiceTest {
         void addItemDefaultsCategoryWeightAndRarity() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem item = service.addItem(c.getId(), "Odd Rock", 1, null, null, null, 0, null, null, null,
-                                List.of());
+                                null, List.of());
                 assertEquals(ItemCategory.MISC, item.getCategory());
                 assertEquals(Rarity.COMMON, item.getRarity());
         }
@@ -237,9 +256,9 @@ class InventoryServiceTest {
         void totalWeightSumsWeightTimesQuantity() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 service.addItem(c.getId(), "Rope", 1, null, ItemCategory.GEAR, ItemSubcategory.NONE, 10, Rarity.COMMON,
-                                null, null, List.of());
+                                null, null, null, List.of());
                 service.addItem(c.getId(), "Torch", 5, null, ItemCategory.GEAR, ItemSubcategory.NONE, 1, Rarity.COMMON,
-                                null, null, List.of());
+                                null, null, null, List.of());
                 assertEquals(15, service.findById(c.getId()).getTotalWeight());
         }
 
@@ -256,7 +275,7 @@ class InventoryServiceTest {
                 // The helmet example: GEAR + HEAD fits the HEAD slot.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, null, List.of());
                 PlayerCharacter updated = service.equipItem(helm.getId(), EquipmentSlot.HEAD);
                 assertEquals(EquipmentSlot.HEAD,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -268,7 +287,8 @@ class InventoryServiceTest {
                 // The pair matters, not the category alone.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem chest = service.addItem(c.getId(), "Breastplate", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.CHEST, 5, Rarity.COMMON, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.CHEST, 5, Rarity.COMMON, null, null, null,
+                                List.of());
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(chest.getId(), EquipmentSlot.HEAD));
         }
@@ -287,7 +307,8 @@ class InventoryServiceTest {
                 // A shield is GEAR + SHIELD, and the off-hand slot accepts it.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem shield = service.addItem(c.getId(), "Shield", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON, null, null, null,
+                                List.of());
                 PlayerCharacter updated = service.equipItem(shield.getId(), EquipmentSlot.OFF_HAND);
                 assertEquals(EquipmentSlot.OFF_HAND,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -298,7 +319,8 @@ class InventoryServiceTest {
                 // A ring is TREASURE + RING, and both ring slots accept it.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem ring = service.addItem(c.getId(), "Ring of Protection", 1, null,
-                                ItemCategory.TREASURE, ItemSubcategory.RING, 0.1, Rarity.RARE, null, null, List.of());
+                                ItemCategory.TREASURE, ItemSubcategory.RING, 0.1, Rarity.RARE, null, null, null,
+                                List.of());
                 PlayerCharacter updated = service.equipItem(ring.getId(), EquipmentSlot.RING_2);
                 assertEquals(EquipmentSlot.RING_2,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -325,15 +347,18 @@ class InventoryServiceTest {
          */
 
         @Test
-        void descriptionPriceAndTagsAreSaved() {
-                // A potion with all three detail fields filled in.
+        void descriptionEffectPriceAndTagsAreSaved() {
+                // A potion with all the detail fields filled in: flavor text,
+                // effect text, price, and tags, each saved in its own place.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
+                                "A red liquid in a small glass vial.",
                                 "Restores 2d4+2 hit points when drunk.",
-                                new java.math.BigDecimal("50"), List.of("healing", "potion"));
-                assertEquals("Restores 2d4+2 hit points when drunk.", potion.getDescription());
-                assertEquals(new java.math.BigDecimal("50"), potion.getPrice());
+                                new BigDecimal("50"), List.of("healing", "potion"));
+                assertEquals("A red liquid in a small glass vial.", potion.getDescription());
+                assertEquals("Restores 2d4+2 hit points when drunk.", potion.getEffectText());
+                assertEquals(new BigDecimal("50"), potion.getPrice());
                 assertEquals(2, potion.getTags().size());
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
         }
@@ -346,10 +371,10 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem first = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                                null, null, List.of("healing"));
+                                null, null, null, List.of("healing"));
                 InventoryItem second = service.addItem(c.getId(), "Potion of Greater Healing", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.UNCOMMON,
-                                null, null, List.of("healing"));
+                                null, null, null, List.of("healing"));
                 Long firstTagId = first.getTags().iterator().next().getId();
                 Long secondTagId = second.getTags().iterator().next().getId();
                 assertEquals(firstTagId, secondTagId);
@@ -363,7 +388,7 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                                null, null, List.of("Healing", " healing ", "healing", "  ", "potion"));
+                                null, null, null, List.of("Healing", " healing ", "healing", "  ", "potion"));
                 assertEquals(2, potion.getTags().size());
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("potion"));
@@ -377,6 +402,6 @@ class InventoryServiceTest {
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.addItem(c.getId(), "Cursed Coin", 1, null,
                                                 ItemCategory.TREASURE, ItemSubcategory.NONE, 0.1, Rarity.COMMON,
-                                                null, new java.math.BigDecimal("-5"), List.of()));
+                                                null, null, new BigDecimal("-5"), List.of()));
         }
 }

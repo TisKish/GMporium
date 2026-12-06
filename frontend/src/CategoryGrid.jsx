@@ -102,6 +102,7 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
     weight: 0,
     rarity: "COMMON",
     description: "",
+    effectText: "",
     price: "",
     tags: "",
     notes: "",
@@ -168,7 +169,7 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
         tags: form.tags.split(",").map((s) => s.trim()).filter((s) => s !== ""),
       })
     );
-    setForm({ name: "", quantity: 1, category: "MISC", subcategory: "NONE", weight: 0, rarity: "COMMON", description: "", price: "", tags: "", notes: "" });
+    setForm({ name: "", quantity: 1, category: "MISC", subcategory: "NONE", weight: 0, rarity: "COMMON", description: "", effectText: "", price: "", tags: "", notes: "" });
     setShowAdd(false);
   }
 
@@ -534,26 +535,44 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
                 </IonSelect>
               </IonItem>
               {/*
-                DESCRIPTION, PRICE, AND TAGS
-                ----------------------------
+                DESCRIPTION, EFFECTS, PRICE, AND TAGS
+                -------------------------------------
                 The detail-sheet fields, filled in here when the item is
                 created:
-                - Description: a few words about what the item is, shown
-                  in full when you tap the item.
+                - Flavor text: a few words about what the item is and
+                  what it looks like, shown in full when you tap the
+                  item. This used to be called just "Description".
+                - Effects: what the item DOES in the game, in plain
+                  words ("Restores 2d4+2 hit points when drunk").
+                  Shown under its own "Effects" heading on the detail
+                  sheet, separate from the flavor text, so neither
+                  one turns into a wall of text.
                 - Price: what it costs in gold pieces. Leave it blank
                   when the price is unknown: blank means "unknown", not
                   "free".
                 - Tags: short labels, typed as one line separated by
                   commas ("healing, magical"). The submit handler above
                   splits this line into a list before sending it.
+                The submit sends the whole form as it is, so the new
+                effectText field travels to the backend with the rest.
               */}
               <IonItem>
                 <IonTextarea
-                  label="Description (optional)"
+                  label="Flavor text (optional)"
                   labelPlacement="stacked"
                   rows={3}
                   value={form.description}
                   onIonInput={(e) => setForm({ ...form, description: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonTextarea
+                  label="Effects (optional)"
+                  labelPlacement="stacked"
+                  placeholder="What the item does in the game"
+                  rows={3}
+                  value={form.effectText}
+                  onIonInput={(e) => setForm({ ...form, effectText: e.detail.value ?? "" })}
                 />
               </IonItem>
               <IonItem>

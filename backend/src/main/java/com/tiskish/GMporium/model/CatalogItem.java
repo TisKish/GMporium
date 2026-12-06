@@ -66,8 +66,14 @@ public class CatalogItem {
     @Enumerated(EnumType.STRING)
     private Rarity rarity;
 
+    // The flavor text (what the item is), and the effect text (what it
+    // does in the game). Both are free text, stored as TEXT, and either
+    // may be empty (null means "nothing written yet").
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    @Column(name = "effect_text", columnDefinition = "TEXT")
+    private String effectText;
 
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
@@ -152,6 +158,14 @@ public class CatalogItem {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getEffectText() {
+        return effectText;
+    }
+
+    public void setEffectText(String effectText) {
+        this.effectText = effectText;
     }
 
     public BigDecimal getPrice() {

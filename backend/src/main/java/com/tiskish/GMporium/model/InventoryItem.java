@@ -72,17 +72,34 @@ public class InventoryItem {
     private double weight = 0;
 
     /*
-     * DESCRIPTION: WHAT THE ITEM IS
-     * -----------------------------
+     * DESCRIPTION: WHAT THE ITEM IS (FLAVOR TEXT)
+     * -------------------------------------------
      * A free-text description, shown when you tap the item in the app
-     * (for example, "A red liquid that restores 2d4+2 hit points when
-     * drunk"). Stored as TEXT in the database, not VARCHAR, because a
-     * description has no sensible length limit. May be empty (null
-     * means "no description yet"), and the frontend hides the section
-     * when there is nothing to show.
+     * (for example, "A red liquid in a small glass vial"). This is the
+     * flavor text: what the item is and what it looks like. The rules
+     * about what it DOES live in effectText below, so the two never
+     * blur into one wall of text. Stored as TEXT in the database, not
+     * VARCHAR, because a description has no sensible length limit. May
+     * be empty (null means "no description yet"), and the frontend
+     * hides the section when there is nothing to show.
      */
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /*
+     * EFFECT TEXT: WHAT THE ITEM DOES (THE RULES)
+     * -------------------------------------------
+     * The in-game effects, in plain words (for example, "Restores
+     * 2d4+2 hit points when drunk" or "+2 AC while held"). Shown on
+     * the detail sheet under its own "Effects" heading, separate from
+     * the flavor text above, so a long description never turns into
+     * one unreadable wall. May be empty (null means "no effects
+     * written yet"), and the frontend hides the section then. A
+     * catalog item's effect text is copied into the inventory item
+     * together with its description when a player adds it.
+     */
+    @Column(name = "effect_text", columnDefinition = "TEXT")
+    private String effectText;
 
     /*
      * PRICE: WHAT THE ITEM COSTS, IN GOLD PIECES
@@ -234,6 +251,14 @@ public class InventoryItem {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getEffectText() {
+        return effectText;
+    }
+
+    public void setEffectText(String effectText) {
+        this.effectText = effectText;
     }
 
     public BigDecimal getPrice() {

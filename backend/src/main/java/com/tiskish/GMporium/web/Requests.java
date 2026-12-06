@@ -72,8 +72,8 @@ public final class Requests {
     /*
      * CreateItemRequest: the body for "add an inventory item".
      * -------------------------------------------------------
-     * Ten fields, in order: name, quantity, notes, category,
-     * subcategory, weight, rarity, description, price, tags.
+     * Eleven fields, in order: name, quantity, notes, category,
+     * subcategory, weight, rarity, description, effectText, price, tags.
      * - name must not be blank (@NotBlank), and quantity must be at
      * least 1 (@Min(1)): you cannot add zero of an item.
      * - notes is free text and may be left out (null means "no notes").
@@ -85,8 +85,11 @@ public final class Requests {
      * - category + subcategory is the pair that decides which
      * paper-doll slot the item can go into later. A helmet is sent
      * as category GEAR with subcategory HEAD.
-     * - description is free text, shown when you tap the item. It may
-     * be left out (null means "no description yet").
+     * - description is the flavor text, shown when you tap the item.
+     * It may be left out (null means "no description yet").
+     * - effectText is the in-game effects, shown under their own
+     * "Effects" heading on the detail sheet. It may be left out
+     * (null means "no effects written yet").
      * - price is the cost in gold pieces, with two decimal places.
      * It may be left out (null means "price unknown"), and must not
      * be negative when it is supplied (@DecimalMin("0.0")).
@@ -96,7 +99,8 @@ public final class Requests {
      * Example body:
      * {"name": "Healing Potion", "quantity": 1, "category": "POTION",
      * "weight": 0.5, "rarity": "COMMON",
-     * "description": "Restores 2d4+2 hit points when drunk.",
+     * "description": "A red liquid in a small glass vial.",
+     * "effectText": "Restores 2d4+2 hit points when drunk.",
      * "price": 50, "tags": ["healing", "potion"]}
      */
     public record CreateItemRequest(@NotBlank String name, @Min(1) int quantity, String notes,
@@ -104,6 +108,7 @@ public final class Requests {
             @DecimalMin(value = "0.0", message = "weight must not be negative") Double weight,
             Rarity rarity,
             String description,
+            String effectText,
             @DecimalMin(value = "0.0", message = "price must not be negative") BigDecimal price,
             List<String> tags) {
     }
@@ -113,10 +118,10 @@ public final class Requests {
      * --------------------------------------------------------
      * Two fields: which catalog entry (its id), and how many of it.
      * The quantity must be at least 1 (@Min(1)): you cannot add zero
-     * of an item. The entry's name, category, description, price, and
-     * tags are copied from the catalog by the service, so the frontend
-     * never sends them: that is what keeps the catalog the single
-     * source of truth for what a longsword costs.
+     * of an item. The entry's name, category, description, effect
+     * text, price, and tags are copied from the catalog by the service,
+     * so the frontend never sends them: that is what keeps the catalog
+     * the single source of truth for what a longsword costs.
      * Example body: {"catalogItemId": 4, "quantity": 2}
      */
     public record AddFromCatalogRequest(@NotNull Long catalogItemId, @Min(1) int quantity) {

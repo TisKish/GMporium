@@ -309,13 +309,13 @@ export default function EquipmentPanel({ character, onChange }) {
         THE EQUIPPED ITEM DETAIL SHEET (MODAL)
         --------------------------------------
         Opens when you tap an equipped item on the doll. It shows the
-        item's details first, description, price, and tags, in the same
-        layout as the detail sheet on the Inventory screens, and only
-        then offers the Unequip button. Tapping Unequip sends the item
-        back to the backpack and closes the sheet, but only when the
-        backend says it worked: if it fails, the sheet stays open and
-        the error shows at the top. Close just shuts the sheet and
-        changes nothing.
+        item's details first, flavor text, effects, price, and tags, in
+        the same layout as the detail sheet on the Inventory screens,
+        and only then offers the Unequip button. Tapping Unequip sends
+        the item back to the backpack and closes the sheet, but only
+        when the backend says it worked: if it fails, the sheet stays
+        open and the error shows at the top. Close just shuts the sheet
+        and changes nothing.
       */}
       <IonModal isOpen={detailItem !== null} onDidDismiss={() => setDetailItem(null)}>
         <IonHeader>
@@ -341,6 +341,14 @@ export default function EquipmentPanel({ character, onChange }) {
               </IonText>
               {detailItem.notes && <p>{detailItem.notes}</p>}
               {detailItem.description && <p>{detailItem.description}</p>}
+              {detailItem.effectText && (
+                <>
+                  <p>
+                    <strong>Effects</strong>
+                  </p>
+                  <p>{detailItem.effectText}</p>
+                </>
+              )}
               <p>Price: {formatPrice(detailItem.price)}</p>
               {detailItem.tags && detailItem.tags.length > 0 && (
                 <div className="tagrow">
