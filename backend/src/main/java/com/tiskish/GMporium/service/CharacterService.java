@@ -490,7 +490,7 @@ public class CharacterService {
     public InventoryItem addItem(Long characterId, String name, int quantity, String notes,
             ItemCategory category, ItemSubcategory subcategory,
             double weight, Rarity rarity,
-            String description, BigDecimal price, List<String> tagNames) {
+            String description, String effectText, BigDecimal price, List<String> tagNames) {
         if (weight < 0) {
             throw new IllegalArgumentException("item weight cannot be negative");
         }
@@ -506,6 +506,7 @@ public class CharacterService {
         // so the frontend can tell "empty" from "a description that
         // happens to be spaces". Same idea as notes above.
         item.setDescription(description == null || description.isBlank() ? null : description.trim());
+        item.setEffectText(effectText == null || effectText.isBlank() ? null : effectText.trim());
         item.setPrice(price);
         // Tags arrive as plain names from the caller ("Healing", " magical ").
         // resolveTags() cleans them up and turns them into Tag rows.
@@ -551,7 +552,7 @@ public class CharacterService {
         return addItem(characterId, entry.getName(), quantity, null,
                 entry.getCategory(), entry.getSubcategory(),
                 entry.getWeight(), entry.getRarity(),
-                entry.getDescription(), entry.getPrice(),
+                entry.getDescription(), entry.getEffectText(), entry.getPrice(),
                 entry.getTags().stream().map(Tag::getName).toList());
     }
 
@@ -649,7 +650,8 @@ public class CharacterService {
         SLOT_RULES.put(EquipmentSlot.HEAD, Set.of(
                 new SlotFit(ItemCategory.GEAR, ItemSubcategory.HEAD)));
         SLOT_RULES.put(EquipmentSlot.NECK, Set.of(
-                new SlotFit(ItemCategory.TREASURE, ItemSubcategory.NECK)));
+                new SlotFit(ItemCategory.TREASURE, ItemSubcategory.NECK),
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.NECK)));
         SLOT_RULES.put(EquipmentSlot.SHOULDERS, Set.of(
                 new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHOULDERS)));
         SLOT_RULES.put(EquipmentSlot.CHEST, Set.of(
@@ -673,6 +675,7 @@ public class CharacterService {
         SLOT_RULES.put(EquipmentSlot.OFF_HAND, Set.of(
                 new SlotFit(ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND),
                 new SlotFit(ItemCategory.WEAPON, ItemSubcategory.OFF_HAND),
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.OFF_HAND),
                 new SlotFit(ItemCategory.GEAR, ItemSubcategory.SHIELD)));
     }
 
