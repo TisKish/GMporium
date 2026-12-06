@@ -36,6 +36,7 @@ import {
   SUBCATEGORY_LABELS,
   formatPrice,
   slotsFor,
+  sortedTags,
 } from "./inventory";
 
 /*
@@ -298,8 +299,13 @@ export default function CategoryView({ character, category, onChange }) {
                   {SUBCATEGORY_LABELS[selected.subcategory || "NONE"]} ·{" "}
                   {selected.weight} lb each ·{" "}
                   {selected.weight * selected.quantity} lb total
+                  {/* An equipped weapon also names its weapon set, but
+                      only when it is Set II: Set I is the default, so
+                      it needs no label. Without this, a Set II sword
+                      would read as equipped even while Set I is the
+                      set the doll is showing. */}
                   {selected.equippedSlot &&
-                    ` · equipped (${SLOT_LABELS[selected.equippedSlot]})`}
+                    ` · equipped (${SLOT_LABELS[selected.equippedSlot]}${selected.equippedSet === 2 ? ", Set II" : ""})`}
                 </p>
               </IonText>
               {selected.notes && <p>{selected.notes}</p>}
@@ -320,7 +326,7 @@ export default function CategoryView({ character, category, onChange }) {
               </p>
               {selected.tags && selected.tags.length > 0 && (
                 <div className="tagrow">
-                  {selected.tags.map((tag) => (
+                  {sortedTags(selected.tags).map((tag) => (
                     <span key={tag.id ?? tag.name} className="tagchip">
                       {tag.name}
                     </span>
@@ -443,8 +449,10 @@ export default function CategoryView({ character, category, onChange }) {
                 (with a short delay, so it does not search on every
                 keystroke). The quantity box says how many of the item
                 to add when you tap its Add button. Each result shows
-                the name, price, description, and tags, so you can tell
-                a healing potion from a greater one before adding it.
+                only the name, on purpose: the price, description, and
+                tags are not needed to pick the right item, and they
+                still show on the item's detail sheet once it is in
+                your inventory.
               */}
               <IonSearchbar
                 value={catalogQuery}
@@ -477,14 +485,8 @@ export default function CategoryView({ character, category, onChange }) {
                   <IonItem key={entry.id}>
                     <IonLabel>
                       <h2>
-                        {entry.name} · {formatPrice(entry.price)}
+                        {entry.name}
                       </h2>
-                      {entry.description && <p>{entry.description}</p>}
-                      {entry.tags && entry.tags.length > 0 && (
-                        <p>
-                          {entry.tags.map((tag) => tag.name).join(", ")}
-                        </p>
-                      )}
                     </IonLabel>
                     <IonButton
                       slot="end"

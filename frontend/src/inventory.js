@@ -37,7 +37,7 @@ import {
  *   ItemCategory enum in Java), because the backend sends items with a
  *   category like "WEAPON" and the frontend sorts by that word.
  * - SUBCATEGORIES: the finer kind inside a category. A helmet is GEAR
- *   with subcategory HEAD. A shield is ARMOR with subcategory SHIELD.
+ *   with subcategory HEAD. A shield is GEAR with subcategory SHIELD.
  *   A ring is TREASURE with subcategory RING. Potions and rope are
  *   NONE, which means "never worn". These words must also match the
  *   backend exactly (the ItemSubcategory enum in Java).
@@ -51,9 +51,9 @@ import {
  * -----------------------------------
  * SLOT_RULES says which (category, subcategory) pairs each paper-doll
  * slot accepts. Read one line as a sentence: "the HEAD slot accepts
- * ARMOR + HEAD and GEAR + HEAD". That is the helmet example: a GEAR
- * helmet with subcategory HEAD fits, a GEAR rope with subcategory
- * NONE does not, and a WEAPON sword does not either.
+ * GEAR + HEAD". That is the helmet example: a GEAR helmet with
+ * subcategory HEAD fits, a GEAR rope with subcategory NONE does not,
+ * and a WEAPON sword does not either.
  * This table MIRRORS the server's SLOT_RULES in CharacterService.
  * It is only used here to decide what the slot picker offers and what
  * the equip dropdown lists. The server still enforces the real rule,
@@ -69,6 +69,9 @@ import {
  *   item detail sheet to fill in the equip dropdown. An item with no
  *   fitting slot (a potion) gets an empty list, so no Equip button
  *   appears for it.
+ * - sortedTags(tags): the item's tags in alphabetical order. Used
+ *   everywhere tags are shown, so the same item always shows its tags
+ *   in the same order instead of the backend's storage order.
  * - SUBCATEGORIES_BY_CATEGORY: which subcategories the add-item form
  *   offers for each category, so you are not offered HEAD for a potion.
  */
@@ -94,7 +97,7 @@ export const CATEGORY_LABELS = {
   FOOD: "Food",
   GEAR: "Gear",
   TOOL: "Tools",
-  KEY: "Key Items",
+  KEY: "Keys",
   TREASURE: "Treasure",
   INGREDIENT: "Ingredients",
   COMPONENT: "Components",
@@ -224,18 +227,18 @@ export const SLOTS = [
 // short "CATEGORY/SUBCATEGORY" strings. This is the frontend mirror of
 // CharacterService.SLOT_RULES on the backend.
 export const SLOT_RULES = {
-  HEAD: ["ARMOR/HEAD", "GEAR/HEAD"],
+  HEAD: ["GEAR/HEAD"],
   NECK: ["TREASURE/NECK"],
-  SHOULDERS: ["ARMOR/SHOULDERS", "GEAR/SHOULDERS"],
-  CHEST: ["ARMOR/CHEST", "GEAR/CHEST"],
-  HANDS: ["ARMOR/HANDS", "GEAR/HANDS"],
-  WAIST: ["ARMOR/WAIST", "GEAR/WAIST"],
-  LEGS: ["ARMOR/LEGS", "GEAR/LEGS"],
-  FEET: ["ARMOR/FEET", "GEAR/FEET"],
+  SHOULDERS: ["GEAR/SHOULDERS"],
+  CHEST: ["GEAR/CHEST"],
+  HANDS: ["GEAR/HANDS"],
+  WAIST: ["GEAR/WAIST"],
+  LEGS: ["GEAR/LEGS"],
+  FEET: ["GEAR/FEET"],
   RING_1: ["TREASURE/RING"],
   RING_2: ["TREASURE/RING"],
   MAIN_HAND: ["WEAPON/MAIN_HAND", "WEAPON/TWO_HANDED"],
-  OFF_HAND: ["WEAPON/OFF_HAND", "ARMOR/SHIELD"],
+  OFF_HAND: ["WEAPON/OFF_HAND", "GEAR/SHIELD"],
 };
 
 // True if this item's (category, subcategory) pair is accepted by this slot.
@@ -245,22 +248,46 @@ export function canEquip(item, slot) {
   return (SLOT_RULES[slot] || []).includes(pair);
 }
 
+// The two hand slots are the only ones with weapon sets: each holds
+// one weapon per set (Set I and Set II). Every other slot holds one
+// item, shared across both sets.
+export const WEAPON_SLOTS = ["MAIN_HAND", "OFF_HAND"];
+
+// The item shown in one doll slot. For armor the answer is simple:
+// the item equipped in that slot, if any. For a hand slot it must
+// also belong to the ACTIVE weapon set: Set II's sword stays hidden
+// while Set I is active, even though it is still equipped. An item
+// with no set recorded (older data) counts as Set I, the default.
+export function equippedInSlot(items, slot, activeWeaponSet) {
+  return (
+    items.find((i) => {
+      if (i.equippedSlot !== slot) return false;
+      if (!WEAPON_SLOTS.includes(slot)) return true;
+      return (i.equippedSet ?? 1) === activeWeaponSet;
+    }) ?? null
+  );
+}
+
 // Every slot this item could go into, in doll order. Empty when the
 // item is never worn (for example, a potion).
 export function slotsFor(item) {
   return SLOTS.filter((slot) => canEquip(item, slot));
 }
 
-// A short, readable description of what a slot accepts, for the slot
-// picker ("Accepts: GEAR Head, ARMOR Head"). Shown so the rule is
-// visible instead of hidden.
-export function slotAcceptsText(slot) {
-  return (SLOT_RULES[slot] || [])
-    .map((pair) => {
-      const [cat, sub] = pair.split("/");
-      return `${CATEGORY_LABELS[cat]} ${SUBCATEGORY_LABELS[sub]}`;
-    })
-    .join(", ");
+/*
+ * sortedTags(tags): THE TAGS IN ALPHABETICAL ORDER
+ * ------------------------------------------------
+ * The backend stores an item's tags in a set, and a set has no fixed
+ * order: the same item could show "healing, magical" on one visit and
+ * "magical, healing" on the next, which looks messy and makes tags
+ * hard to scan. Sorting them here, every time they are shown, gives
+ * every item one stable order. It returns a NEW array (the [...] copy)
+ * so the original list is never rearranged in place, and it tolerates
+ * a missing or empty list by returning an empty array.
+ */
+export function sortedTags(tags) {
+  if (!tags || tags.length === 0) return [];
+  return [...tags].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /*
@@ -274,4 +301,16 @@ export function slotAcceptsText(slot) {
 export function formatPrice(price) {
   if (price === null || price === undefined || price === "") return "\u2014";
   return `${price} gp`;
+}
+
+// A short, readable description of what a slot accepts, for the slot
+// picker ("Accepts: GEAR Head"). Shown so the rule is
+// visible instead of hidden.
+export function slotAcceptsText(slot) {
+  return (SLOT_RULES[slot] || [])
+    .map((pair) => {
+      const [cat, sub] = pair.split("/");
+      return `${CATEGORY_LABELS[cat]} ${SUBCATEGORY_LABELS[sub]}`;
+    })
+    .join(", ");
 }

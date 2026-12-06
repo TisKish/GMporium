@@ -7,6 +7,7 @@ import com.tiskish.GMporium.model.Rarity;
 import jakarta.validation.constraints.DecimalMin;
 import java.math.BigDecimal;
 import java.util.List;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -132,5 +133,18 @@ public final class Requests {
      * the pair does not fit. Example body: {"slot": "HEAD"}
      */
     public record EquipItemRequest(@NotNull EquipmentSlot slot) {
+    }
+
+    /*
+     * SwitchWeaponSetRequest: the body for "switch weapon set".
+     * --------------------------------------------------------
+     * One field: weaponSet, the set to switch to, 1 or 2. @Min(1) and
+     * 
+     * @Max(2) mean anything else is rejected with a 400 (Bad Request)
+     * before the controller method even runs: there are exactly two
+     * sets, so a third set does not exist to switch to.
+     * Example body: {"weaponSet": 2}
+     */
+    public record SwitchWeaponSetRequest(@Min(1) @Max(2) int weaponSet) {
     }
 }

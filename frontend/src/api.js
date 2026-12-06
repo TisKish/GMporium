@@ -115,6 +115,16 @@ export const api = {
   unequipItem: (id) =>
     request(`/api/items/${id}/unequip`, { method: "POST" }),
 
+  // Switch the character's active weapon set (1 or 2), Diablo style.
+  // Only the main hand and off hand change; armor stays put, and no
+  // item is equipped or unequipped by this call. Returns the updated
+  // character, whose activeWeaponSet tells the doll which set to show.
+  switchWeaponSet: (characterId, weaponSet) =>
+    request(`/api/characters/${characterId}/weapon-set`, {
+      method: "POST",
+      body: JSON.stringify({ weaponSet }),
+    }),
+
   // Use one charge of a consumable (a potion, a ration, and so on).
   // Returns the updated character.
   useItem: (id) =>

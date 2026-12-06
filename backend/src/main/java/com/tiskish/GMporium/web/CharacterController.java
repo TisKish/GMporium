@@ -229,4 +229,21 @@ public class CharacterController {
         return service.addFromCatalog(id, body.catalogItemId(), body.quantity())
                 .getCharacter();
     }
+
+    /*
+     * switchWeaponSet() — POST /api/characters/{id}/weapon-set
+     * --------------------------------------------------------
+     * Flip the character's active weapon set between 1 and 2, Diablo
+     * style. Send {"weaponSet": 2} in the request body. The service
+     * checks ownership first, so a player cannot flip someone else's
+     * set, and rejects any number that is not 1 or 2.
+     * Nothing is equipped or unequipped by this call: it only changes
+     * which set the paper doll shows. Returns the updated character,
+     * so the frontend can swap it straight in.
+     */
+    @PostMapping("/{id}/weapon-set")
+    public PlayerCharacter switchWeaponSet(@PathVariable("id") Long id,
+            @Valid @RequestBody Requests.SwitchWeaponSetRequest body) {
+        return service.switchWeaponSet(id, body.weaponSet());
+    }
 }

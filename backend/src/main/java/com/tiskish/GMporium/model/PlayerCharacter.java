@@ -39,6 +39,20 @@ public class PlayerCharacter {
     private int maxHp;
     private int currentHp;
 
+    /*
+     * ACTIVE WEAPON SET: 1 OR 2
+     * -------------------------
+     * Which of the character's two weapon sets the paper doll is
+     * currently showing. Only the two hand slots (MAIN_HAND and
+     * OFF_HAND) have sets; armor and rings are shared, so they are
+     * the same whichever set is active. Switching sets never moves
+     * an item: it only flips this number, and the doll then shows the
+     * other set's weapons. New characters start on Set I. The
+     * equippedSet field on each weapon says which set that weapon
+     * belongs to, so the doll can tell them apart.
+     */
+    private int activeWeaponSet = 1;
+
     /**
      * Optimistic locking. If two requests load the same character and both
      * try to save HP changes, the second one fails with an
@@ -121,6 +135,14 @@ public class PlayerCharacter {
 
     public void setCurrentHp(int currentHp) {
         this.currentHp = currentHp;
+    }
+
+    public int getActiveWeaponSet() {
+        return activeWeaponSet;
+    }
+
+    public void setActiveWeaponSet(int activeWeaponSet) {
+        this.activeWeaponSet = activeWeaponSet;
     }
 
     public Long getVersion() {

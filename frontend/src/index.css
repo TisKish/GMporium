@@ -99,6 +99,22 @@ ion-input.amountinput { flex: 0 0 7rem; }
 .ascore { display: block; font-size: 1.3rem; font-weight: bold; }
 .amod { display: block; font-size: 0.8rem; color: var(--accent); }
 
+/* Tag chips on the item detail sheet: small rounded labels, one per tag.
+   A soft filled background (the accent at low opacity) instead of a bare
+   outline, so they read as tidy labels on the dark background. nowrap
+   stops a long tag from breaking across two lines mid-word. */
+.tagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0.5rem 0; }
+.tagchip {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid rgba(var(--ion-color-primary-rgb), 0.4);
+  border-radius: 999px;
+  background: rgba(var(--ion-color-primary-rgb), 0.14);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
 .error { color: var(--danger); }
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }

@@ -669,6 +669,17 @@ public class CharacterService {
     }
 
     /*
+     * WEAPON_SLOTS: THE TWO SLOTS THAT HAVE SETS
+     * ------------------------------------------
+     * Only MAIN_HAND and OFF_HAND have two weapon sets each (Set I and
+     * Set II). Every other slot, helmet, rings, chest, and so on, holds
+     * one item that is shared across both sets: switching sets never
+     * touches armor. equipItem() below uses this to decide whether the
+     * swap-out and the set number apply at all.
+     */
+    private static final Set<EquipmentSlot> WEAPON_SLOTS = Set.of(EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND);
+
+    /*
      * equipItem()
      * -----------
      * Put an item into one of the paper-doll slots (for example, a sword
@@ -688,6 +699,11 @@ public class CharacterService {
      * MAIN_HAND cannot go in HEAD either.
      * 4. Clear the slot on any item already there, then set the slot
      * on this item. Return the whole updated character.
+     * WEAPON SETS: a hand slot holds TWO weapons at once, one per
+     * set, so step 4 only swaps out the weapon in the ACTIVE set.
+     * The same slot in the other set stays exactly as it is, and
+     * the new weapon records the active set as its own. Armor has
+     * no sets, so it swaps out by slot alone and records no set.
      */
     @Transactional
     public PlayerCharacter equipItem(Long itemId, EquipmentSlot slot) {
@@ -700,11 +716,37 @@ public class CharacterService {
                     "A " + item.getCategory() + " (" + item.getSubcategory() + ") cannot go in the " + slot + " slot");
         }
         PlayerCharacter c = item.getCharacter();
+        boolean isWeaponSlot = WEAPON_SLOTS.contains(slot);
         c.getItems().stream()
                 .filter(i -> slot.equals(i.getEquippedSlot()))
-                .forEach(i -> i.setEquippedSlot(null)); // swap out, don't delete
+                // A weapon slot holds two weapons at once, one per set.
+                // Only the one in the ACTIVE set is swapped out; the
+                // same slot in the other set stays exactly as it is.
+                // Armor has no sets, so it swaps out by slot alone.
+                .filter(i -> !isWeaponSlot || isInActiveWeaponSet(c, i))
+                .forEach(i -> {
+                    i.setEquippedSlot(null); // swap out, don't delete
+                    i.setEquippedSet(null); // a backpack item belongs to no set
+                });
         item.setEquippedSlot(slot);
+        // A weapon records which set it now belongs to: the active one.
+        // Armor records no set (null), because armor is shared.
+        item.setEquippedSet(isWeaponSlot ? c.getActiveWeaponSet() : null);
         return c;
+    }
+
+    /*
+     * HELPER: isInActiveWeaponSet()
+     * ----------------------------
+     * True when this weapon belongs to the character's ACTIVE weapon
+     * set. Used by equipItem() above so swapping a weapon only ever
+     * touches the set you are looking at, never the other one.
+     * A weapon with no set recorded (older data, from before the V4
+     * migration added sets) counts as Set I, the default, so it
+     * behaves instead of vanishing from the doll.
+     */
+    private boolean isInActiveWeaponSet(PlayerCharacter c, InventoryItem i) {
+        return i.getEquippedSet() == null || i.getEquippedSet() == c.getActiveWeaponSet();
     }
 
     /*
@@ -714,13 +756,42 @@ public class CharacterService {
      * backpack. In this app "unequipped" simply means the equippedSlot
      * field is empty (null). Same ownership check as equipItem(): load
      * the item, check the caller owns it (or is the DM), then clear it.
+     * The weapon set is cleared too, so a backpack item never claims
+     * a set it is not in.
      */
     @Transactional
     public PlayerCharacter unequipItem(Long itemId) {
         InventoryItem item = findItem(itemId);
         requireAccess(item.getCharacter()); // only the item's owner (or the DM) may unequip it
         item.setEquippedSlot(null);
+        item.setEquippedSet(null);
         return item.getCharacter();
+    }
+
+    /*
+     * switchWeaponSet()
+     * -----------------
+     * Flip the character's active weapon set between 1 and 2, Diablo
+     * style: Set I might be sword and shield, Set II bow and dagger.
+     * Steps:
+     * 1. Reject any number that is not 1 or 2. There are exactly two
+     * sets, so anything else is a bad request, not a third set.
+     * 2. Call findById(), which loads the character and checks
+     * access: only the owner (or the DM) may flip the switch.
+     * 3. Set activeWeaponSet and return the updated character.
+     * Nothing is equipped or unequipped here, and no item moves: the
+     * switch only changes which set the paper doll shows. Both sets
+     * stay equipped the whole time, which is the entire point: you can
+     * flip back and forth mid-fight with one tap.
+     */
+    @Transactional
+    public PlayerCharacter switchWeaponSet(Long characterId, int weaponSet) {
+        if (weaponSet != 1 && weaponSet != 2) {
+            throw new IllegalArgumentException("weapon set must be 1 or 2");
+        }
+        PlayerCharacter c = findById(characterId); // loads the character and checks access
+        c.setActiveWeaponSet(weaponSet);
+        return c;
     }
 
     /*

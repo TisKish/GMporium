@@ -1,4 +1,4 @@
-# GMGold
+# GMporium
 A personalized system that tracks elements of a TTRPG. Built as a means to consolidate many different tools into one place. </br>
 Currently only keeps track of inventory and equipment for an in-person DnD 5.5e table
 
@@ -18,6 +18,84 @@ In a seperate terminal cd to /frontend
 - npx vite --host
 - ipconfig
 - Players should navigate to "http://your IP:5173"
+
+# Editing Item Tags in the Database
+-- DBeaver has no tag-picker for a many-to-many table, so the grid
+-- editor really is one row per tag. This is the shortcut instead:
+-- ONE statement attaches ALL of an item's tags at once, and it uses
+-- NAMES instead of numeric ids, so you never look up an id.
+--
+-- Run these in the SQL editor while connected to the gmporium
+-- database (Alt+X runs the whole script, or select one statement
+-- and press Ctrl+Enter to run just that one).
+--
+-- HOW IT WORKS, IN PLAIN ENGLISH
+-- ------------------------------
+-- The SELECT finds the item's id by its name, finds each tag's id
+-- by its name, and pairs them up. The INSERT writes one row per
+-- pair into catalog_item_tags. ON CONFLICT DO NOTHING means running
+-- the same statement twice is safe: pairs that already exist are
+-- skipped instead of erroring.
+--
+-- ONE GOTCHA: names must match EXACTLY, including case. If a tag is
+-- stored as 'Simple Melee' and you write 'simple melee', that tag
+-- is silently skipped (no error, it just doesn't land). Run the
+-- "what tags exist" query at the bottom first if you are unsure,
+-- and check the result with the "what tags does this item have"
+-- query after.
+
+-- -----------------------------------------------------------------
+-- EXAMPLE: Dagger gets simple melee, finesse, light, piercing.
+-- Copy this block, change the item name and the tag list, run it.
+-- -----------------------------------------------------------------
+INSERT INTO catalog_item_tags (catalog_item_id, tag_id)
+SELECT c.id, t.id
+FROM catalog_items c
+CROSS JOIN tags t
+WHERE c.name = 'Dagger'
+  AND t.name IN ('simple melee', 'finesse', 'light', 'piercing')
+ON CONFLICT DO NOTHING;
+
+-- Check what landed on the Dagger:
+SELECT t.name
+FROM catalog_item_tags ct
+JOIN tags t ON t.id = ct.tag_id
+JOIN catalog_items c ON c.id = ct.catalog_item_id
+WHERE c.name = 'Dagger'
+ORDER BY t.name;
+
+-- -----------------------------------------------------------------
+-- TEMPLATE: copy this for the next item, change the two lines.
+-- -----------------------------------------------------------------
+-- INSERT INTO catalog_item_tags (catalog_item_id, tag_id)
+-- SELECT c.id, t.id
+-- FROM catalog_items c
+-- CROSS JOIN tags t
+-- WHERE c.name = '<item name>'
+--   AND t.name IN ('<tag 1>', '<tag 2>', '<tag 3>')
+-- ON CONFLICT DO NOTHING;
+
+-- -----------------------------------------------------------------
+-- WHAT TAGS EXIST (run this first if a tag does not seem to land):
+-- -----------------------------------------------------------------
+SELECT id, name FROM tags ORDER BY name;
+
+-- -----------------------------------------------------------------
+-- SAME TRICK FOR AN ITEM IN A CHARACTER'S INVENTORY, not the catalog.
+-- Inventory items are NOT unique by name (two characters can each
+-- own a Dagger), so you also have to say whose it is: replace
+-- 'uri' with the character's owner username (uri, etsuko, jelly,
+-- odessa), and the item name with the one you mean.
+-- -----------------------------------------------------------------
+-- INSERT INTO inventory_item_tags (item_id, tag_id)
+-- SELECT i.id, t.id
+-- FROM inventory_items i
+-- CROSS JOIN tags t
+-- JOIN characters ch ON ch.id = i.character_id
+-- WHERE i.name = '<item name>'
+--   AND ch.owner_username = 'uri'
+--   AND t.name IN ('<tag 1>', '<tag 2>')
+-- ON CONFLICT DO NOTHING;
 
 
 # GMporium — SETUP

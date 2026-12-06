@@ -14,7 +14,8 @@ import java.util.Set;
  * database table is one of these objects. It holds the item's name,
  * how many of them there are, what kind of item it is (category +
  * subcategory), how heavy it is, how rare it is, which paper-doll
- * slot it is equipped in (if any), and which character owns it.
+ * slot it is equipped in (if any), which weapon set it belongs to
+ * when that slot is a hand (see equippedSet below), and which character owns it.
  * The fields below are the columns of that table. The getters and
  * setters at the bottom are how other code reads and changes them:
  * getName() reads the name, setName("Axe") changes it, and so on.
@@ -124,6 +125,23 @@ public class InventoryItem {
      */
     @Enumerated(EnumType.STRING)
     private EquipmentSlot equippedSlot;
+
+    /*
+     * WEAPON SET: WHICH OF THE TWO WEAPON SETS THIS ITEM IS IN
+     * --------------------------------------------------------
+     * Diablo-style: every character has two weapon sets, Set I and
+     * Set II. This number says which set this item belongs to, 1 or 2.
+     * It only means something for weapons in a hand slot (MAIN_HAND
+     * or OFF_HAND). Armor has no sets, so a helmet leaves this empty
+     * (null), and a backpack item leaves it empty too, because it is
+     * not equipped at all. Unequipping clears this together with the
+     * slot above, so an item never claims a set it is not in.
+     * Stored as a plain number in the database (equipped_set). The
+     * character's activeWeaponSet says which set the paper doll is
+     * currently showing; the other set stays equipped, just hidden
+     * until you switch back.
+     */
+    private Integer equippedSet;
 
     /*
      * WHO OWNS THIS ITEM
@@ -248,6 +266,14 @@ public class InventoryItem {
 
     public void setEquippedSlot(EquipmentSlot equippedSlot) {
         this.equippedSlot = equippedSlot;
+    }
+
+    public Integer getEquippedSet() {
+        return equippedSet;
+    }
+
+    public void setEquippedSet(Integer equippedSet) {
+        this.equippedSet = equippedSet;
     }
 
     /** Convenience for the frontend: equipped means "has a slot". */

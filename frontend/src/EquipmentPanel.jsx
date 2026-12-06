@@ -8,6 +8,8 @@ import {
   IonLabel,
   IonList,
   IonModal,
+  IonSegment,
+  IonSegmentButton,
   IonText,
   IonTitle,
   IonToolbar,
@@ -19,8 +21,10 @@ import {
   SLOTS,
   SUBCATEGORY_LABELS,
   canEquip,
+  equippedInSlot,
   formatPrice,
   slotAcceptsText,
+  sortedTags,
 } from "./inventory";
 
 /*
@@ -47,6 +51,16 @@ import {
  * - If a slot has no fitting items in the backpack, the picker says so
  *   plainly, instead of showing an empty list with no explanation.
  *
+ * WEAPON SETS (DIABLO-STYLE)
+ * --------------------------
+ * The two hand slots, main hand and off hand, each hold TWO weapons:
+ * Set I and Set II. The switch above the doll flips between them.
+ * Only the hands change: armor, rings, and everything else is shared,
+ * so a helmet is the same helmet on both sets. Switching never moves
+ * an item to the backpack; both sets stay equipped, and the doll just
+ * shows the active one. Equipping a weapon always puts it in the
+ * ACTIVE set, and the picker never offers a weapon that is already
+ * equipped in the other set, because one weapon cannot be in both.
  * The picker is the point of this screen: you never have to guess
  * whether a helmet fits the head slot. If it is offered, it fits. If
  * it is not offered, it does not, and the picker tells you what the
@@ -106,14 +120,22 @@ export default function EquipmentPanel({ character, onChange }) {
   /*
    * THE EQUIPPED ITEMS, BY SLOT
    * ---------------------------
-   * Build a small lookup table from slot name to the item in it, by
-   * going through the character's items once and keeping only the ones
-   * with an equippedSlot set. A slot with no entry in this table is
-   * empty. This is what the doll boxes read from.
+   * Build a small lookup table from slot name to the item in it, using
+   * equippedInSlot() in inventory.js. That helper does the weapon-set
+   * check for us: a hand slot shows only the weapon in the ACTIVE set,
+   * so Set II's sword stays hidden while Set I is active, even though
+   * it is still equipped. Armor has no sets, so it shows whenever it
+   * is equipped. A slot with no entry in this table is empty. This is
+   * what the doll boxes read from.
    */
   const equipped = {};
-  character.items.forEach((i) => {
-    if (i.equippedSlot) equipped[i.equippedSlot] = i;
+  SLOTS.forEach((slot) => {
+    const item = equippedInSlot(
+      character.items,
+      slot,
+      character.activeWeaponSet ?? 1
+    );
+    if (item) equipped[slot] = item;
   });
 
   /*
@@ -169,6 +191,39 @@ export default function EquipmentPanel({ character, onChange }) {
   return (
     <div>
       {error && <p className="error">{error}</p>}
+
+      {/*
+        THE WEAPON SET SWITCH
+        ---------------------
+        Set I / Set II, Diablo-style. The segment is controlled by the
+        character's activeWeaponSet: tapping a set calls the backend,
+        which flips that number and returns the updated character, and
+        the doll below re-renders with the other set's weapons. If the
+        call fails, the character does not change, so the segment snaps
+        back to the set that is actually active. Only the two hand
+        slots change; armor, rings, and everything else stays put.
+      */}
+      <IonSegment
+        value={String(character.activeWeaponSet ?? 1)}
+        onIonChange={(e) =>
+          mutate(() =>
+            api.switchWeaponSet(character.id, Number(e.detail.value))
+          )
+        }
+      >
+        <IonSegmentButton value="1">
+          <IonLabel>Set I</IonLabel>
+        </IonSegmentButton>
+        <IonSegmentButton value="2">
+          <IonLabel>Set II</IonLabel>
+        </IonSegmentButton>
+      </IonSegment>
+      <IonText color="medium">
+        <p className="small">
+          Switching swaps your main hand and off hand. Everything else
+          stays put.
+        </p>
+      </IonText>
 
       {/*
         THE DOLL GRID
@@ -289,7 +344,7 @@ export default function EquipmentPanel({ character, onChange }) {
               <p>Price: {formatPrice(detailItem.price)}</p>
               {detailItem.tags && detailItem.tags.length > 0 && (
                 <div className="tagrow">
-                  {detailItem.tags.map((tag) => (
+                  {sortedTags(detailItem.tags).map((tag) => (
                     <span key={tag.id ?? tag.name} className="tagchip">
                       {tag.name}
                     </span>
