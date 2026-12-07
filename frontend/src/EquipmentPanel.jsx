@@ -316,9 +316,6 @@ export default function EquipmentPanel({ character, onChange }) {
         <IonContent className="ion-padding">
           {pickSlot && (
             <>
-              <IonText color="medium">
-                <p>Accepts: {slotAcceptsText(pickSlot)}</p>
-              </IonText>
               {pickable.length === 0 ? (
                 <p className="muted">
                   Nothing in the backpack fits this slot. Add a fitting
