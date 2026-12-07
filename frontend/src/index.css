@@ -196,6 +196,10 @@ ion-input.amountinput { flex: 0 0 7rem; }
 .dollslot.filled { cursor: pointer; }
 .dollslot.filled:hover { border-color: var(--accent); }
 .dollslot.empty { border-style: dashed; }
+/* A blocked doll slot (the off hand while a two-handed weapon is
+   held): greyed out and not clickable, so it reads as unavailable
+   rather than empty. */
+.dollslot.blocked { border-style: dashed; opacity: 0.55; cursor: default; }
 
 .slotlabel { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .slotitem { font-weight: bold; font-size: 0.9rem; }

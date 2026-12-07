@@ -797,6 +797,28 @@ public class CharacterService {
                     "Only light weapons can go in the off hand: \"" + item.getName() + "\" has no \"light\" tag");
         }
         PlayerCharacter c = item.getCharacter();
+        // THE TWO-HANDED RULE: a two-handed weapon needs both hands, so the
+        // off hand is blocked while one is held in the main hand.
+        // - Equipping INTO the off hand is refused when the active set's
+        // main hand holds a two-handed weapon.
+        // - Equipping a two-handed weapon into the main hand sends whatever
+        // is in the active set's off hand back to the backpack first.
+        if (slot == EquipmentSlot.OFF_HAND) {
+            InventoryItem mainHand = activeMainHand(c);
+            if (mainHand != null && mainHand.getSubcategory() == ItemSubcategory.TWO_HANDED) {
+                throw new IllegalArgumentException(
+                        "Your main hand holds a two-handed weapon, so the off hand is blocked");
+            }
+        }
+        if (slot == EquipmentSlot.MAIN_HAND && item.getSubcategory() == ItemSubcategory.TWO_HANDED) {
+            c.getItems().stream()
+                    .filter(i -> EquipmentSlot.OFF_HAND.equals(i.getEquippedSlot()))
+                    .filter(i -> isInActiveWeaponSet(c, i))
+                    .forEach(i -> {
+                        i.setEquippedSlot(null); // back to the backpack, don't delete
+                        i.setEquippedSet(null); // a backpack item belongs to no set
+                    });
+        }
         boolean isWeaponSlot = WEAPON_SLOTS.contains(slot);
         c.getItems().stream()
                 .filter(i -> slot.equals(i.getEquippedSlot()))
@@ -841,6 +863,18 @@ public class CharacterService {
      */
     private boolean isInActiveWeaponSet(PlayerCharacter c, InventoryItem i) {
         return i.getEquippedSet() == null || i.getEquippedSet() == c.getActiveWeaponSet();
+    }
+
+    // activeMainHand(): the item in the character's main hand in the
+    // ACTIVE weapon set, or null when the main hand is empty. Used by
+    // equipItem() for the two-handed rule: the off hand is blocked
+    // exactly when this item is a two-handed weapon.
+    private InventoryItem activeMainHand(PlayerCharacter c) {
+        return c.getItems().stream()
+                .filter(i -> EquipmentSlot.MAIN_HAND.equals(i.getEquippedSlot()))
+                .filter(i -> isInActiveWeaponSet(c, i))
+                .findFirst()
+                .orElse(null);
     }
 
     /*

@@ -25,6 +25,7 @@ import {
   formatPrice,
   formatText,
   hasCharges,
+  isOffHandBlocked,
   slotAcceptsText,
   sortedTags,
 } from "./inventory";
@@ -148,6 +149,11 @@ export default function EquipmentPanel({ character, onChange }) {
     if (item) equipped[slot] = item;
   });
 
+  // Whether the off hand is blocked right now: true while a
+  // two-handed weapon is held in the ACTIVE set's main hand. Read
+  // once here and reused by every doll box below.
+  const offHandBlocked = isOffHandBlocked(character);
+
   /*
    * THE ITEMS THE PICKER MAY OFFER FOR THE OPEN SLOT
    * ------------------------------------------------
@@ -174,17 +180,30 @@ export default function EquipmentPanel({ character, onChange }) {
    */
   function slotBox(slot) {
     const item = equipped[slot];
+    // THE BLOCKED OFF HAND: while a two-handed weapon is held in the
+    // main hand, the off hand is blocked, not empty. It shows
+    // "Blocked" and tapping it does nothing: there is nothing to
+    // equip there until the two-hander comes off. The block follows
+    // the active weapon set, so Set II's greatsword does not block
+    // Set I's off hand.
+    const blocked = slot === "OFF_HAND" && offHandBlocked;
     return (
       <div
         key={slot}
-        className={`dollslot ${item ? "filled" : "empty"}`}
+        className={`dollslot ${item ? "filled" : blocked ? "blocked" : "empty"}`}
         style={{ gridArea: SLOT_AREAS[slot] }}
-        title={item ? "Click to see details" : `Click to equip a ${SLOT_LABELS[slot]} item`}
+        title={
+          item
+            ? "Click to see details"
+            : blocked
+              ? "Blocked by a two-handed weapon"
+              : `Click to equip a ${SLOT_LABELS[slot]} item`
+        }
         onClick={() => {
           if (item) {
             setDetailItem(item);
             setDetailTab("flavor");
-          } else {
+          } else if (!blocked) {
             setPickSlot(slot);
           }
         }}
@@ -194,6 +213,8 @@ export default function EquipmentPanel({ character, onChange }) {
           <span className={`slotitem rarity-${item.rarity.toLowerCase()}`}>
             {item.name}
           </span>
+        ) : blocked ? (
+          <span className="slotempty">Blocked</span>
         ) : (
           <span className="slotempty">Empty</span>
         )}

@@ -74,10 +74,12 @@ import { createElement, Fragment } from "react";
  * - canEquip(item, slot): true if this item's (category, subcategory)
  *   pair is in the slot's accepted list. Used by the paper doll to
  *   decide which backpack items to offer for a slot.
- * - slotsFor(item): every slot this item could go into. Used by the
- *   item detail sheet to fill in the equip dropdown. An item with no
- *   fitting slot (a potion) gets an empty list, so no Equip button
- *   appears for it.
+ * - slotsFor(item, character): every slot this item could go into,
+ *   for this character. Used by the item detail sheet to fill in the
+ *   equip dropdown. An item with no fitting slot (a potion) gets an
+ *   empty list, so no Equip button appears for it. The character
+ *   matters because a blocked off hand (a two-handed weapon in the
+ *   main hand) never appears, even for an item that would fit it.
  * - sortedTags(tags): the item's tags in alphabetical order. Used
  *   everywhere tags are shown, so the same item always shows its tags
  *   in the same order instead of the backend's storage order.
@@ -298,10 +300,35 @@ export function equippedInSlot(items, slot, activeWeaponSet) {
   );
 }
 
+// Is the off hand blocked for this character? It is blocked exactly
+// when the ACTIVE weapon set's main hand holds a two-handed weapon:
+// a greatsword needs both hands. The block follows the active set, so
+// Set II's greatsword does not block Set I's off hand, and
+// unequipping the two-hander unblocks it again. Used by slotsFor()
+// below and by the paper doll, which shows the off hand as Blocked
+// instead of Empty. The backend enforces the same rule in
+// CharacterService.equipItem(); this is only the display mirror.
+export function isOffHandBlocked(character) {
+  if (!character) return false;
+  const mainHand = equippedInSlot(
+    character.items ?? [],
+    "MAIN_HAND",
+    character.activeWeaponSet ?? 1
+  );
+  return mainHand != null && mainHand.subcategory === "TWO_HANDED";
+}
+
 // Every slot this item could go into, in doll order. Empty when the
-// item is never worn (for example, a potion).
-export function slotsFor(item) {
-  return SLOTS.filter((slot) => canEquip(item, slot));
+// item is never worn (for example, a potion). The character matters
+// too: while a two-handed weapon is held in the main hand, the off
+// hand is blocked, so it never appears here even for an item that
+// would otherwise fit it (a light dagger, a shield).
+export function slotsFor(item, character) {
+  return SLOTS.filter(
+    (slot) =>
+      canEquip(item, slot) &&
+      !(slot === "OFF_HAND" && isOffHandBlocked(character))
+  );
 }
 
 /*

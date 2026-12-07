@@ -177,6 +177,94 @@ class InventoryServiceTest {
         }
 
         @Test
+        void twoHandedWeaponBlocksOffHand() {
+                // A greatsword in the main hand blocks the off hand: even a
+                // light dagger, which normally fits there, is refused.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem greatsword = service.addItem(c.getId(), "Greatsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON,
+                                null, null, null, null, null, List.of("light"));
+                service.equipItem(greatsword.getId(), EquipmentSlot.MAIN_HAND);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND));
+        }
+
+        @Test
+        void equippingTwoHandedWeaponUnequipsOffHand() {
+                // A dagger in the off hand goes back to the backpack when a
+                // greatsword is equipped: the two-hander needs both hands,
+                // and the dagger is not deleted, just unequipped.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON,
+                                null, null, null, null, null, List.of("light"));
+                InventoryItem greatsword = service.addItem(c.getId(), "Greatsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND);
+                PlayerCharacter updated = service.equipItem(greatsword.getId(), EquipmentSlot.MAIN_HAND);
+                InventoryItem backInPack = updated.getItems().stream()
+                                .filter(i -> i.getName().equals("Dagger")).findFirst().orElseThrow();
+                assertNull(backInPack.getEquippedSlot());
+                InventoryItem inHand = updated.getItems().stream()
+                                .filter(i -> i.getName().equals("Greatsword")).findFirst().orElseThrow();
+                assertEquals(EquipmentSlot.MAIN_HAND, inHand.getEquippedSlot());
+        }
+
+        @Test
+        void unequippingTwoHandedWeaponUnblocksOffHand() {
+                // The block is read from what is in the main hand right now,
+                // not stored: once the greatsword comes off, the dagger fits
+                // the off hand again.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem greatsword = service.addItem(c.getId(), "Greatsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON,
+                                null, null, null, null, null, List.of("light"));
+                service.equipItem(greatsword.getId(), EquipmentSlot.MAIN_HAND);
+                service.unequipItem(greatsword.getId());
+                PlayerCharacter updated = service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND);
+                assertEquals(EquipmentSlot.OFF_HAND,
+                                updated.getItems().stream()
+                                                .filter(i -> i.getName().equals("Dagger")).findFirst().orElseThrow()
+                                                .getEquippedSlot());
+        }
+
+        @Test
+        void twoHandedWeaponInOtherSetDoesNotBlock() {
+                // The block follows the ACTIVE set. Set I holds a longsword
+                // and a dagger; Set II holds a greatsword. On Set II the off
+                // hand is blocked, but switching back to Set I leaves the
+                // dagger exactly where it was.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem longsword = service.addItem(c.getId(), "Longsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 3, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON,
+                                null, null, null, null, null, List.of("light"));
+                InventoryItem greatsword = service.addItem(c.getId(), "Greatsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                service.equipItem(longsword.getId(), EquipmentSlot.MAIN_HAND);
+                service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND);
+                service.switchWeaponSet(c.getId(), 2);
+                service.equipItem(greatsword.getId(), EquipmentSlot.MAIN_HAND);
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND));
+                PlayerCharacter back = service.switchWeaponSet(c.getId(), 1);
+                assertEquals(EquipmentSlot.OFF_HAND,
+                                back.getItems().stream()
+                                                .filter(i -> i.getName().equals("Dagger")).findFirst().orElseThrow()
+                                                .getEquippedSlot());
+        }
+
+        @Test
         void unequipClearsSlot() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 // A helmet that can actually go on the head: GEAR + HEAD.

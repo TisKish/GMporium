@@ -29,6 +29,7 @@ import {
   CATEGORY_LABELS,
   SLOT_LABELS,
   SUBCATEGORY_LABELS,
+  equippedInSlot,
   formatPrice,
   formatText,
   hasCharges,
@@ -147,8 +148,16 @@ export default function CategoryView({ character, category, onChange }) {
   // The slots this item could go into, from its (category, subcategory)
   // pair. Empty when the item is never worn (a potion, a rope), so no
   // Equip button appears for it. slotsFor() mirrors the backend rules.
-  const equippableSlots = selected ? slotsFor(selected) : [];
+  // It takes the character too, so a blocked off hand (a two-handed
+  // weapon in the main hand) never appears as an option.
+  const equippableSlots = selected ? slotsFor(selected, character) : [];
   const equippable = equippableSlots.length > 0;
+  // The item in the active set's off hand, if any. Only used for the
+  // two-handed warning below: equipping a two-hander sends this item
+  // back to the backpack.
+  const offHandItem = selected
+    ? equippedInSlot(character.items, "OFF_HAND", character.activeWeaponSet ?? 1)
+    : null;
 
 
   return (
@@ -210,7 +219,7 @@ export default function CategoryView({ character, category, onChange }) {
                 onClick={() => {
                   setSelectedId(item.id);
                   setDetailTab("flavor");
-                  const slots = slotsFor(item);
+                  const slots = slotsFor(item, character);
                   if (slots.length > 0) setEquipSlot(slots[0]);
                 }}
               >
@@ -462,6 +471,17 @@ export default function CategoryView({ character, category, onChange }) {
                   </p>
                 </IonText>
               )}
+              {selected.subcategory === "TWO_HANDED" &&
+                selected.equippedSlot !== "MAIN_HAND" &&
+                offHandItem && (
+                  <IonText color="medium">
+                    <p className="small">
+                      This takes both hands: equipping it sends{" "}
+                      {offHandItem.name} back to your backpack, and the off
+                      hand stays blocked while it is held.
+                    </p>
+                  </IonText>
+                )}
             </>
           )}
         </IonContent>
