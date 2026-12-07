@@ -496,6 +496,41 @@ class InventoryServiceTest {
         }
 
         @Test
+        void setQuantityChangesTheCount() {
+                // A stack of 5 rations drops to 3, and nothing else changes:
+                // the item stays in the backpack, only its count moves.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem rations = service.addItem(c.getId(), "Rations", 5, null,
+                                ItemCategory.FOOD, ItemSubcategory.NONE, 2, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                PlayerCharacter updated = service.setQuantity(rations.getId(), 3);
+                assertEquals(3, updated.getItems().get(0).getQuantity());
+                assertEquals("Rations", updated.getItems().get(0).getName());
+        }
+
+        @Test
+        void setQuantityToZeroRemovesTheStack() {
+                // Setting the count to 0 removes the stack entirely, the same
+                // as using the last potion: a stack of zero is not a stack.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem rations = service.addItem(c.getId(), "Rations", 2, null,
+                                ItemCategory.FOOD, ItemSubcategory.NONE, 2, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                PlayerCharacter updated = service.setQuantity(rations.getId(), 0);
+                assertTrue(updated.getItems().isEmpty());
+        }
+
+        @Test
+        void setQuantityRejectsNegative() {
+                // A stack cannot hold fewer than zero.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem rations = service.addItem(c.getId(), "Rations", 5, null,
+                                ItemCategory.FOOD, ItemSubcategory.NONE, 2, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                assertThrows(IllegalArgumentException.class, () -> service.setQuantity(rations.getId(), -1));
+        }
+
+        @Test
         void sameTagNameIsReusedNotDuplicated() {
                 // Two different potions both tagged "healing" must point at the
                 // SAME tag row (same id), not two rows with the same name. That

@@ -9,8 +9,8 @@
  *     list: the DM gets the whole party, a player gets only their own
  *     character. This call also doubles as the login check.
  *   - the item calls (addItem, dropItem, equipItem, unequipItem,
- *     useItem, useCharge, refillCharges): change one item. Every one
- *     of them returns the UPDATED
+ *     useItem, useCharge, refillCharges, setQuantity): change one
+ *     item. Every one of them returns the UPDATED
  *     character, so the screen can swap it straight in with no extra
  *     request.
  *   - the character calls (switchWeaponSet, refillAllCharges): change
@@ -145,6 +145,15 @@ export const api = {
   // updated character.
   refillCharges: (id) =>
     request(`/api/items/${id}/refill-charges`, { method: "POST" }),
+
+  // Set how many of an item a stack holds (rations x5 to x3). At
+  // zero the stack is removed entirely, the same as using the last
+  // potion. Returns the updated character.
+  setQuantity: (id, quantity) =>
+    request(`/api/items/${id}/quantity`, {
+      method: "POST",
+      body: JSON.stringify({ quantity }),
+    }),
 
   // Refill EVERY charged item a character owns back to full, in one
   // go. Returns the updated character.

@@ -115,6 +115,11 @@ ion-input.amountinput { flex: 0 0 7rem; }
   color: var(--accent);
 }
 
+/* The quantity stepper on an item detail sheet: [-] [number] [+].
+   The number box is narrow and centered, so the row stays compact. */
+.qtyrow { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+.qtyrow ion-input { width: 4rem; text-align: center; }
+
 /* The charges row on an item detail sheet: the "3 / 7 charges left"
    count on the left, the Use charge and Refill buttons beside it.
    It shares the .row flex layout, with the count taking the space

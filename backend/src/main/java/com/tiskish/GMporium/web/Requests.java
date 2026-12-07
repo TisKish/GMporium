@@ -162,4 +162,17 @@ public final class Requests {
      */
     public record SwitchWeaponSetRequest(@Min(1) @Max(2) int weaponSet) {
     }
+
+    /*
+     * SetQuantityRequest: the body for "set this stack's quantity".
+     * -----------------------------------------------------------
+     * One field: quantity, the new count for the stack (for example
+     * 3, for rations x3). @Min(0) means a negative count is rejected
+     * with a 400 (Bad Request) before the controller method even
+     * runs. Zero is allowed: it means "remove the stack entirely",
+     * the same as using the last potion.
+     * Example body: {"quantity": 3}
+     */
+    public record SetQuantityRequest(@Min(0) int quantity) {
+    }
 }

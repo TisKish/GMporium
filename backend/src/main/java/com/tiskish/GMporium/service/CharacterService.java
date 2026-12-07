@@ -406,6 +406,26 @@ public class CharacterService {
         return c;
     }
 
+    // setQuantity(): set how many of an item a stack holds (rations x5
+    // to x3, and so on), without dropping the whole stack. At zero, the
+    // stack is removed entirely, the same as using the last potion: a
+    // stack of zero is not a stack.
+    @Transactional
+    public PlayerCharacter setQuantity(Long itemId, int quantity) {
+        InventoryItem item = findItem(itemId);
+        requireAccess(item.getCharacter());
+        if (quantity < 0) {
+            throw new IllegalArgumentException("quantity cannot be negative");
+        }
+        PlayerCharacter c = item.getCharacter();
+        if (quantity == 0) {
+            c.getItems().remove(item);
+            items.delete(item);
+            return c;
+        }
+        item.setQuantity(quantity);
+        return c;
+    }
     /*
      * ================================================================
      * TRACKED RESOURCES (SPELL SLOTS, KI, WILD SHAPE, ...)

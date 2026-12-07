@@ -20,11 +20,11 @@ import org.springframework.web.bind.annotation.*;
  * The rule "a player may only touch their OWN items" is enforced in
  * CharacterService, not here. Each service method in this file's path
  * (equipItem, unequipItem, useItem, useCharge, refillCharges,
- * removeItem) loads the item, finds the character that item belongs
- * to, and calls requireAccess() on that character BEFORE doing
- * anything. So a player who guesses another player's item id number
- * still gets a 403 (Forbidden) instead of equipping, using, or
- * dropping that item. The DM may touch any item.
+ * setQuantity, removeItem) loads the item, finds the character that
+ * item belongs to, and calls requireAccess() on that character
+ * BEFORE doing anything. So a player who guesses another player's
+ * item id number still gets a 403 (Forbidden) instead of equipping,
+ * using, or dropping that item. The DM may touch any item.
  * That is why you will not see any ownership code in this file: it is
  * already handled one layer down, in exactly one place, so it cannot
  * be forgotten on one endpoint and remembered on another.
@@ -129,6 +129,21 @@ public class ItemController {
     @PostMapping("/api/items/{id}/refill-charges")
     public PlayerCharacter refillCharges(@PathVariable("id") Long id) {
         return service.refillCharges(id);
+    }
+
+    /*
+     * setQuantity() — POST /api/items/{id}/quantity
+     * ---------------------------------------------
+     * Set how many of an item a stack holds. Send {"quantity": 3} in
+     * the request body. At zero the stack is removed entirely, the
+     * same as using the last potion. Ownership: the service checks
+     * that the item belongs to the caller (or the caller is the DM)
+     * before changing it. Returns the updated character.
+     */
+    @PostMapping("/api/items/{id}/quantity")
+    public PlayerCharacter setQuantity(@PathVariable("id") Long id,
+            @Valid @RequestBody Requests.SetQuantityRequest body) {
+        return service.setQuantity(id, body.quantity());
     }
 
     /*

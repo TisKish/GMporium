@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   IonButton,
   IonButtons,
@@ -10,6 +10,7 @@ import {
   IonContent,
   IonGrid,
   IonHeader,
+  IonInput,
   IonItem,
   IonLabel,
   IonModal,
@@ -45,7 +46,8 @@ import {
  *   - search them by name and sort them by name, weight, or quantity,
  *   - tap one to open its detail sheet, where you can equip it,
  *     unequip it, use it (if it is a consumable), spend one of its
- *     charges or refill them (if it holds charges), or drop it.
+ *     charges or refill them (if it holds charges), adjust the
+ *     quantity of the stack, or drop it.
  * Adding items does NOT live here: the "Add item" button is on the
  * category grid (the whole inventory), so adding searches the whole
  * catalog at once and each item lands in its own category.
@@ -68,6 +70,15 @@ export default function CategoryView({ character, category, onChange }) {
   // opens on the tab the last item was left on.
   const [detailTab, setDetailTab] = useState("flavor");
   const [equipSlot, setEquipSlot] = useState("MAIN_HAND");
+  // The text in the quantity box on the detail sheet, while it is
+  // being typed. Null means "no typing in progress": the box shows
+  // the item's real count. It resets to null whenever a different
+  // item is opened, so one item's half-typed number never leaks into
+  // the next sheet.
+  const [qtyText, setQtyText] = useState(null);
+  useEffect(() => {
+    setQtyText(null);
+  }, [selectedId]);
   // The last error message from the backend, shown at the top of the
   // screen. Empty when there is no error to show.
   const [error, setError] = useState("");
@@ -95,6 +106,25 @@ export default function CategoryView({ character, category, onChange }) {
     }
   }
 
+  /*
+   * COMMITQTY: SEND A TYPED QUANTITY TO THE BACKEND
+   * ----------------------------------------------
+   * Runs when the quantity box on the detail sheet is left, or Enter
+   * is pressed in it. A blank or unchanged value does nothing; a
+   * negative or non-number is ignored and the box resets to the real
+   * count. Zero removes the stack entirely, the same as using the
+   * last potion: a stack of zero is not a stack.
+   */
+  async function commitQty() {
+    if (!selected || qtyText === null || qtyText === "") {
+      setQtyText(null);
+      return;
+    }
+    const n = Math.floor(Number(qtyText));
+    setQtyText(null);
+    if (!Number.isFinite(n) || n < 0 || n === selected.quantity) return;
+    await mutate(() => api.setQuantity(selected.id, n));
+  }
 
   /*
    * THE ITEMS TO SHOW
@@ -346,6 +376,44 @@ export default function CategoryView({ character, category, onChange }) {
                   </IonSelect>
                 </IonItem>
               )}
+              {/*
+                QUANTITY STEPPER
+                ----------------
+                Adjust how many of this stack there are, without
+                dropping the whole stack. The - and + buttons change
+                it by one; the number in the middle can also be typed
+                over, and it is sent when the box is left or Enter is
+                pressed (see commitQty above). Setting it to 0 removes
+                the stack entirely, the same as using the last potion.
+              */}
+              <div className="qtyrow">
+                <IonLabel>Quantity</IonLabel>
+                <IonButton
+                  size="small"
+                  fill="outline"
+                  onClick={() => mutate(() => api.setQuantity(selected.id, selected.quantity - 1))}
+                >
+                  -
+                </IonButton>
+                <IonInput
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={qtyText ?? String(selected.quantity)}
+                  onIonInput={(e) => setQtyText(e.detail.value ?? "")}
+                  onIonBlur={commitQty}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitQty();
+                  }}
+                />
+                <IonButton
+                  size="small"
+                  fill="outline"
+                  onClick={() => mutate(() => api.setQuantity(selected.id, selected.quantity + 1))}
+                >
+                  +
+                </IonButton>
+              </div>
               <div className="row" style={{ marginTop: "1rem" }}>
                 {equippable && (
                   <IonButton
