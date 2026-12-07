@@ -28,8 +28,9 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
-// The "+" icon for the Add item tile, from the ionicons icon set.
-import { add } from "ionicons/icons";
+// The "+" icon for the Add item tile, and the chevrons for the
+// Charges card's collapse toggle, from the ionicons icon set.
+import { add, chevronDown, chevronUp } from "ionicons/icons";
 import { api } from "./api";
 import {
   CATEGORIES,
@@ -90,6 +91,11 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
   const [catalogResults, setCatalogResults] = useState([]);
   const [catalogQty, setCatalogQty] = useState(1);
   const [error, setError] = useState("");
+  // Whether the Charges card at the top of the screen is open or
+  // collapsed. It starts open, so the counts are visible at a glance,
+  // and the chevron in the card's header folds it away when the list
+  // gets long.
+  const [chargesOpen, setChargesOpen] = useState(true);
   // The homebrew form. The category starts as MISC, the catch-all:
   // with no category screen to inherit from, the picker below is
   // where the category is chosen, and MISC is the honest default
@@ -226,41 +232,60 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
         -------------------
         One place for every item with charges, at the top of the
         inventory screen, above the category tiles. Each row shows the
-        item's name and how many charges are left ("3 / 7"), with a
-        Use button that spends one charge right here, without opening
-        the item. The row turns red at zero, so a spent wand is easy
-        to spot. The whole card only appears when the character owns
-        at least one item with charges: with none, there is nothing to
-        track, and the screen stays clean.
+        item's name and how many charges are left ("3 / 7"), and the
+        row turns red at zero, so a spent wand is easy to spot. This
+        card is for TRACKING only: there is no Use button here, so a
+        charge can never be spent by accident from this screen.
+        Spending one happens on the item's own detail sheet instead.
+        The chevron in the header collapses the card (header stays
+        visible), for when the list gets long. The Refill all button
+        at the bottom refills every charged item to full at once,
+        the morning-after-a-long-rest action. The whole card only
+        appears when the character owns at least one item with
+        charges: with none, there is nothing to track, and the screen
+        stays clean.
       */}
       {chargedItems.length > 0 && (
         <IonCard className="chargecard">
           <IonCardHeader>
-            <IonCardTitle>Charges</IonCardTitle>
+            <div className="chargerow">
+              <IonCardTitle>Charges</IonCardTitle>
+              <IonButton
+                fill="clear"
+                size="small"
+                onClick={() => setChargesOpen(!chargesOpen)}
+              >
+                <IonIcon icon={chargesOpen ? chevronUp : chevronDown} />
+              </IonButton>
+            </div>
           </IonCardHeader>
-          <IonList>
-            {chargedItems.map((item) => (
-              <IonItem key={item.id}>
-                <IonLabel>
-                  {item.name}
-                  <p>
-                    <IonText color={item.currentCharges > 0 ? undefined : "danger"}>
-                      {item.currentCharges ?? 0} / {item.maxCharges} charges left
-                    </IonText>
-                  </p>
-                </IonLabel>
+          {chargesOpen && (
+            <>
+              <IonList>
+                {chargedItems.map((item) => (
+                  <IonItem key={item.id}>
+                    <IonLabel>
+                      {item.name}
+                      <p>
+                        <IonText color={item.currentCharges > 0 ? undefined : "danger"}>
+                          {item.currentCharges ?? 0} / {item.maxCharges} charges left
+                        </IonText>
+                      </p>
+                    </IonLabel>
+                  </IonItem>
+                ))}
+              </IonList>
+              <div className="chargerow" style={{ padding: "0 1rem 1rem" }}>
                 <IonButton
-                  slot="end"
+                  fill="outline"
                   size="small"
-                  color={item.currentCharges > 0 ? "primary" : "danger"}
-                  disabled={!item.currentCharges || item.currentCharges <= 0}
-                  onClick={() => mutate(() => api.useCharge(item.id))}
+                  onClick={() => mutate(() => api.refillAllCharges(character.id))}
                 >
-                  Use
+                  Refill all
                 </IonButton>
-              </IonItem>
-            ))}
-          </IonList>
+              </div>
+            </>
+          )}
         </IonCard>
       )}
       {/*

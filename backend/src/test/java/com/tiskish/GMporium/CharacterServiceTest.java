@@ -1,6 +1,10 @@
 package com.tiskish.GMporium;
 
+import com.tiskish.GMporium.model.InventoryItem;
+import com.tiskish.GMporium.model.ItemCategory;
+import com.tiskish.GMporium.model.ItemSubcategory;
 import com.tiskish.GMporium.model.PlayerCharacter;
+import com.tiskish.GMporium.model.Rarity;
 import com.tiskish.GMporium.model.TrackedResource;
 import com.tiskish.GMporium.service.CharacterNotFoundException;
 import com.tiskish.GMporium.service.CharacterService;
@@ -8,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -64,6 +70,23 @@ class CharacterServiceTest {
         PlayerCharacter rested = service.longRest(c.getId());
         assertEquals(30, rested.getCurrentHp());
         assertEquals(2, rested.getResources().get(0).getCurrent());
+    }
+
+    @Test
+    void longRestRefillsCharges() {
+        // A wand with two charges spent comes back full from a long
+        // rest, the same as HP and resources: a long rest refills
+        // everything.
+        PlayerCharacter c = newCharacter("Test", 30);
+        InventoryItem wand = service.addItem(c.getId(), "Wand of Fireballs", 1, null,
+                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.RARE,
+                null, null, null, 7, null, List.of());
+        service.useCharge(wand.getId());
+        service.useCharge(wand.getId());
+        assertEquals(5, service.findById(c.getId()).getItems().get(0).getCurrentCharges());
+
+        PlayerCharacter rested = service.longRest(c.getId());
+        assertEquals(7, rested.getItems().get(0).getCurrentCharges());
     }
 
     @Test

@@ -462,6 +462,40 @@ class InventoryServiceTest {
         }
 
         @Test
+        void refillAllChargesRefillsEveryChargedItem() {
+                // Two wands, both partly spent, plus a sword with no charges.
+                // One refill-all brings both wands back to full and leaves
+                // the sword exactly as it was (still no charges at all).
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem fireballs = service.addItem(c.getId(), "Wand of Fireballs", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.RARE,
+                                null, null, null, 7, null, List.of());
+                InventoryItem missiles = service.addItem(c.getId(), "Wand of Magic Missiles", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.UNCOMMON,
+                                null, null, null, 3, null, List.of());
+                InventoryItem sword = service.addItem(c.getId(), "Longsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 3, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                service.useCharge(fireballs.getId());
+                service.useCharge(missiles.getId());
+                service.useCharge(missiles.getId());
+                PlayerCharacter updated = service.refillAllCharges(c.getId());
+                // Look the items up by name: the list order is not part of
+                // the promise, so the test must not depend on which index a
+                // wand landed at.
+                InventoryItem refilledFireballs = updated.getItems().stream()
+                                .filter(i -> i.getName().equals("Wand of Fireballs")).findFirst().orElseThrow();
+                InventoryItem refilledMissiles = updated.getItems().stream()
+                                .filter(i -> i.getName().equals("Wand of Magic Missiles")).findFirst().orElseThrow();
+                InventoryItem untouchedSword = updated.getItems().stream()
+                                .filter(i -> i.getName().equals("Longsword")).findFirst().orElseThrow();
+                assertEquals(7, refilledFireballs.getCurrentCharges());
+                assertEquals(3, refilledMissiles.getCurrentCharges());
+                assertNull(untouchedSword.getMaxCharges());
+                assertNull(untouchedSword.getCurrentCharges());
+        }
+
+        @Test
         void sameTagNameIsReusedNotDuplicated() {
                 // Two different potions both tagged "healing" must point at the
                 // SAME tag row (same id), not two rows with the same name. That

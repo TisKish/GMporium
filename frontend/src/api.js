@@ -13,6 +13,9 @@
  *     of them returns the UPDATED
  *     character, so the screen can swap it straight in with no extra
  *     request.
+ *   - the character calls (switchWeaponSet, refillAllCharges): change
+ *     the character as a whole (flip the weapon set, refill every
+ *     charged item at once). They return the updated character too.
  *
  * The old calls are gone: damage, heal, long rest, and use/restore
  * resource belonged to the character sheet, which is scrapped. The
@@ -142,6 +145,11 @@ export const api = {
   // updated character.
   refillCharges: (id) =>
     request(`/api/items/${id}/refill-charges`, { method: "POST" }),
+
+  // Refill EVERY charged item a character owns back to full, in one
+  // go. Returns the updated character.
+  refillAllCharges: (characterId) =>
+    request(`/api/characters/${characterId}/refill-charges`, { method: "POST" }),
 
   // Search the shared item catalog (the standard items). An empty
   // query browses instead: with a category it browses that category,

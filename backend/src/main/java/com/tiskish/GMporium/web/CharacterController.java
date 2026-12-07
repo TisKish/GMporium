@@ -162,13 +162,27 @@ public class CharacterController {
     /*
      * longRest() — POST /api/characters/{id}/long-rest
      * ------------------------------------------------
-     * A long rest: full HP, and every tracked resource refills to its
-     * maximum. Same ownership check as damage(), inside the service.
-     * Returns the updated character.
+     * A long rest: full HP, every tracked resource refills to its
+     * maximum, and every charged item refills to full too. Same
+     * ownership check as damage(), inside the service. Returns the
+     * updated character.
      */
     @PostMapping("/{id}/long-rest")
     public PlayerCharacter longRest(@PathVariable("id") Long id) {
         return service.longRest(id);
+    }
+
+    /*
+     * refillAllCharges() — POST /api/characters/{id}/refill-charges
+     * -------------------------------------------------------------
+     * Refill every charged item the character owns back to full, in
+     * one go, without a long rest. This is the "Refill all" button on
+     * the inventory screen's Charges card. Same ownership check as
+     * longRest(), inside the service. Returns the updated character.
+     */
+    @PostMapping("/{id}/refill-charges")
+    public PlayerCharacter refillAllCharges(@PathVariable("id") Long id) {
+        return service.refillAllCharges(id);
     }
 
     /*

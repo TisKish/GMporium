@@ -381,6 +381,28 @@ public class CharacterService {
         PlayerCharacter c = findById(id); // loads the character and checks access
         c.setCurrentHp(c.getMaxHp());
         c.getResources().forEach(r -> r.setCurrent(r.getMax()));
+        // Charges refill too: every wand and staff goes back to full,
+        // the same as HP and resources. The refill itself lives in
+        // refillAllCharges() below, so the rule is written once and
+        // the "Refill all" button on the inventory screen can use it
+        // on its own, without a long rest.
+        refillAllCharges(id);
+        return c;
+    }
+
+    // refillAllCharges(): refill EVERY charged item the character owns
+    // back to full, in one go. This is the "morning after a long rest"
+    // action for all wands and staves at once, and it is also what the
+    // "Refill all" button on the inventory screen calls. An item with no
+    // charges (a sword, a rope) is left alone.
+    @Transactional
+    public PlayerCharacter refillAllCharges(Long characterId) {
+        PlayerCharacter c = findById(characterId);
+        c.getItems().forEach(item -> {
+            if (item.getMaxCharges() != null) {
+                item.setCurrentCharges(item.getMaxCharges());
+            }
+        });
         return c;
     }
 
