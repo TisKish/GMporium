@@ -282,6 +282,29 @@ class InventoryServiceTest {
         }
 
         @Test
+        void gearClothingEquipsToClothesSlot() {
+                // The clothes example: GEAR + CLOTHING fits the CLOTHES slot.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem robe = service.addItem(c.getId(), "Traveler's Robe", 1, null,
+                                ItemCategory.GEAR, ItemSubcategory.CLOTHING, 2, Rarity.COMMON, null, null, null,
+                                List.of());
+                PlayerCharacter updated = service.equipItem(robe.getId(), EquipmentSlot.CLOTHES);
+                assertEquals(EquipmentSlot.CLOTHES,
+                                updated.getItems().get(0).getEquippedSlot());
+        }
+
+        @Test
+        void gearHeadCannotEquipToClothesSlot() {
+                // Same category (GEAR), wrong subcategory (HEAD, not CLOTHING),
+                // so the helmet is refused by the CLOTHES slot.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, null, List.of());
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.equipItem(helm.getId(), EquipmentSlot.CLOTHES));
+        }
+
+        @Test
         void gearChestCannotEquipToHeadSlot() {
                 // Same category (GEAR), wrong subcategory (CHEST, not HEAD).
                 // The pair matters, not the category alone.
@@ -355,12 +378,12 @@ class InventoryServiceTest {
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 "A red liquid in a small glass vial.",
                                 "Restores 2d4+2 hit points when drunk.",
-                                new BigDecimal("50"), List.of("potion"));
+                                new BigDecimal("50"), List.of("healing", "potion"));
                 assertEquals("A red liquid in a small glass vial.", potion.getDescription());
                 assertEquals("Restores 2d4+2 hit points when drunk.", potion.getEffectText());
                 assertEquals(new BigDecimal("50"), potion.getPrice());
                 assertEquals(2, potion.getTags().size());
-                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("potion"));
+                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
         }
 
         @Test
@@ -371,10 +394,10 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem first = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                                null, null, null, List.of("potion"));
+                                null, null, null, List.of("healing"));
                 InventoryItem second = service.addItem(c.getId(), "Potion of Greater Healing", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.UNCOMMON,
-                                null, null, null, List.of("potion"));
+                                null, null, null, List.of("healing"));
                 Long firstTagId = first.getTags().iterator().next().getId();
                 Long secondTagId = second.getTags().iterator().next().getId();
                 assertEquals(firstTagId, secondTagId);
@@ -388,9 +411,9 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                                null, null, null, List.of("Potion", " potion ", "potion", "  ", "potion"));
+                                null, null, null, List.of("Healing", " healing ", "healing", "  ", "potion"));
                 assertEquals(2, potion.getTags().size());
-                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("potion"));
+                assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("potion"));
         }
 

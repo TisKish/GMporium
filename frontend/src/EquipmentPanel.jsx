@@ -79,6 +79,7 @@ const SLOT_AREAS = {
   WAIST: "waist",
   LEGS: "legs",
   FEET: "feet",
+  CLOTHES: "clothes",
   RING_1: "ring1",
   RING_2: "ring2",
   MAIN_HAND: "mainhand",
@@ -239,7 +240,7 @@ export default function EquipmentPanel({ character, onChange }) {
         -------------
         The paper doll itself: one box per slot, arranged around the
         portrait in the middle (the layout comes from the .doll CSS
-        grid in index.css). SLOTS is the list of the twelve slots in
+        grid in index.css). SLOTS is the list of the thirteen slots in
         doll order, and slotBox() above renders one box for each. The
         portrait in the middle shows the character's first initial.
       */}
@@ -282,6 +283,9 @@ export default function EquipmentPanel({ character, onChange }) {
         <IonContent className="ion-padding">
           {pickSlot && (
             <>
+              <IonText color="medium">
+                <p>Accepts: {slotAcceptsText(pickSlot)}</p>
+              </IonText>
               {pickable.length === 0 ? (
                 <p className="muted">
                   Nothing in the backpack fits this slot. Add a fitting

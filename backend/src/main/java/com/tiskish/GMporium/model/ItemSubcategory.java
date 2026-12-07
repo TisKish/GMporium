@@ -31,6 +31,9 @@ package com.tiskish.GMporium.model;
  * - HEAD, SHOULDERS, CHEST, HANDS, WAIST, LEGS, FEET: body slots.
  *   An item with one of these fits the slot of the same name, as long
  *   as its category is also allowed there (GEAR).
+ * - CLOTHING: fits the clothes slot, for GEAR items like a robe, an
+ *   outfit, or a set of traveler's clothes. It is the outfit layer,
+ *   separate from armor: a breastplate is CHEST, a robe is CLOTHING.
  * - NECK: fits the neck slot, for TREASURE items like a holy symbol.
  * - RING: fits either ring slot, for TREASURE items like rings.
  * - MAIN_HAND, OFF_HAND: fits the matching hand, for WEAPON items.
@@ -56,6 +59,7 @@ public enum ItemSubcategory {
     WAIST,
     LEGS,
     FEET,
+    CLOTHING,
     RING,
     MAIN_HAND,
     OFF_HAND,

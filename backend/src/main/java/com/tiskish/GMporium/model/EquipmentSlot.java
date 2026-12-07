@@ -14,6 +14,7 @@ public enum EquipmentSlot {
     WAIST,
     LEGS,
     FEET,
+    CLOTHES,
     RING_1,
     RING_2,
     MAIN_HAND,

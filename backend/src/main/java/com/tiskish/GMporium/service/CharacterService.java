@@ -664,6 +664,8 @@ public class CharacterService {
                 new SlotFit(ItemCategory.GEAR, ItemSubcategory.LEGS)));
         SLOT_RULES.put(EquipmentSlot.FEET, Set.of(
                 new SlotFit(ItemCategory.GEAR, ItemSubcategory.FEET)));
+        SLOT_RULES.put(EquipmentSlot.CLOTHES, Set.of(
+                new SlotFit(ItemCategory.GEAR, ItemSubcategory.CLOTHING)));
         SLOT_RULES.put(EquipmentSlot.RING_1, Set.of(
                 new SlotFit(ItemCategory.TREASURE, ItemSubcategory.RING)));
         SLOT_RULES.put(EquipmentSlot.RING_2, Set.of(
