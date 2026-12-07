@@ -92,10 +92,11 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
   const [catalogQty, setCatalogQty] = useState(1);
   const [error, setError] = useState("");
   // Whether the Charges card at the top of the screen is open or
-  // collapsed. It starts open, so the counts are visible at a glance,
-  // and the chevron in the card's header folds it away when the list
-  // gets long.
-  const [chargesOpen, setChargesOpen] = useState(true);
+  // collapsed. It starts collapsed, so the inventory screen stays
+  // clean and the counts are one tap away on the chevron in the
+  // card's header. With a long list, it stays out of the way until
+  // it is needed.
+  const [chargesOpen, setChargesOpen] = useState(false);
   // The homebrew form. The category starts as MISC, the catch-all:
   // with no category screen to inherit from, the picker below is
   // where the category is chosen, and MISC is the honest default
@@ -237,8 +238,9 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
         card is for TRACKING only: there is no Use button here, so a
         charge can never be spent by accident from this screen.
         Spending one happens on the item's own detail sheet instead.
-        The chevron in the header collapses the card (header stays
-        visible), for when the list gets long. The Refill all button
+        The chevron in the header expands the card (header stays
+        visible), and it starts collapsed, so the inventory screen
+        stays clean until the counts are needed. The Refill all button
         at the bottom refills every charged item to full at once,
         the morning-after-a-long-rest action. The whole card only
         appears when the character owns at least one item with
