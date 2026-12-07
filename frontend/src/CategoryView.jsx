@@ -30,6 +30,7 @@ import {
   SUBCATEGORY_LABELS,
   formatPrice,
   formatText,
+  hasCharges,
   slotsFor,
   sortedTags,
 } from "./inventory";
@@ -43,7 +44,8 @@ import {
  *   - see them as cards in a grid (name, quantity, weight),
  *   - search them by name and sort them by name, weight, or quantity,
  *   - tap one to open its detail sheet, where you can equip it,
- *     unequip it, use it (if it is a consumable), or drop it.
+ *     unequip it, use it (if it is a consumable), spend one of its
+ *     charges or refill them (if it holds charges), or drop it.
  * Adding items does NOT live here: the "Add item" button is on the
  * category grid (the whole inventory), so adding searches the whole
  * catalog at once and each item lands in its own category.
@@ -295,6 +297,37 @@ export default function CategoryView({ character, category, onChange }) {
                       {tag.name}
                     </span>
                   ))}
+                </div>
+              )}
+              {/*
+                CHARGES
+                -------
+                Shown only for an item that holds charges (a wand, a
+                staff). The count reads "3 / 7 charges left", the Use
+                charge button spends one (disabled at zero, so an empty
+                wand cannot be spent), and Refill puts the count back
+                to full. Both go through mutate(), so the sheet updates
+                in place without closing.
+              */}
+              {hasCharges(selected) && (
+                <div className="chargerow">
+                  <p>
+                    Charges: {selected.currentCharges ?? 0} / {selected.maxCharges}
+                  </p>
+                  <IonButton
+                    size="small"
+                    disabled={!selected.currentCharges || selected.currentCharges <= 0}
+                    onClick={() => mutate(() => api.useCharge(selected.id))}
+                  >
+                    Use charge
+                  </IonButton>
+                  <IonButton
+                    size="small"
+                    fill="outline"
+                    onClick={() => mutate(() => api.refillCharges(selected.id))}
+                  >
+                    Refill
+                  </IonButton>
                 </div>
               )}
               {equippable && (

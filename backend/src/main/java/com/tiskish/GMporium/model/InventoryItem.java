@@ -116,6 +116,26 @@ public class InventoryItem {
     private BigDecimal price;
 
     /*
+     * CHARGES: LIMITED USES (WANDS, STAVES, AND THE LIKE)
+     * --------------------------------------------------
+     * Some items hold a fixed number of uses that run down one at a
+     * time: a wand with 7 charges is spent down to 0 and refilled
+     * later, while its quantity (how many wands) never changes. Two
+     * numbers hold that:
+     * - maxCharges: how many charges the item holds when full. NULL
+     * means "this item has no charges at all" (a sword, a rope),
+     * so most items simply leave it empty.
+     * - currentCharges: how many are left right now. NULL alongside
+     * a NULL max; otherwise a number from 0 up to maxCharges.
+     * The numbers are Integers (whole numbers that may be null), not
+     * ints, exactly because "no charges" has to be representable.
+     * Spending one is useCharge() in CharacterService; refilling to
+     * full is refillCharges(). Neither touches the quantity.
+     */
+    private Integer maxCharges;
+    private Integer currentCharges;
+
+    /*
      * TAGS: SHORT LABELS ON THE ITEM
      * ------------------------------
      * Labels like "healing", "magical", or "cursed", shown as chips
@@ -267,6 +287,22 @@ public class InventoryItem {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public Integer getMaxCharges() {
+        return maxCharges;
+    }
+
+    public void setMaxCharges(Integer maxCharges) {
+        this.maxCharges = maxCharges;
+    }
+
+    public Integer getCurrentCharges() {
+        return currentCharges;
+    }
+
+    public void setCurrentCharges(Integer currentCharges) {
+        this.currentCharges = currentCharges;
     }
 
     public Set<Tag> getTags() {

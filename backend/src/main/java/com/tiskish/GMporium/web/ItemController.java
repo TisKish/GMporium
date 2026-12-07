@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.*;
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
  * This is a "controller" for inventory actions: equip an item, unequip
- * it, use a potion, or drop an item. Like CharacterController, it is
+ * it, use a potion, spend one of an item's charges, refill those
+ * charges, or drop an item. Like CharacterController, it is
  * THIN on purpose: it only takes the web request and hands it to
  * CharacterService (the brains), then sends the answer back. It holds
  * no game rules and no ownership rules of its own.
@@ -18,11 +19,12 @@ import org.springframework.web.bind.annotation.*;
  * -------------------------------
  * The rule "a player may only touch their OWN items" is enforced in
  * CharacterService, not here. Each service method in this file's path
- * (equipItem, unequipItem, useItem, removeItem) loads the item, finds
- * the character that item belongs to, and calls requireAccess() on that
- * character BEFORE doing anything. So a player who guesses another
- * player's item id number still gets a 403 (Forbidden) instead of
- * equipping, using, or dropping that item. The DM may touch any item.
+ * (equipItem, unequipItem, useItem, useCharge, refillCharges,
+ * removeItem) loads the item, finds the character that item belongs
+ * to, and calls requireAccess() on that character BEFORE doing
+ * anything. So a player who guesses another player's item id number
+ * still gets a 403 (Forbidden) instead of equipping, using, or
+ * dropping that item. The DM may touch any item.
  * That is why you will not see any ownership code in this file: it is
  * already handled one layer down, in exactly one place, so it cannot
  * be forgotten on one endpoint and remembered on another.
@@ -99,6 +101,34 @@ public class ItemController {
     @PostMapping("/api/items/{id}/use")
     public PlayerCharacter use(@PathVariable("id") Long id) {
         return service.useItem(id);
+    }
+
+    /*
+     * useCharge() — POST /api/items/{id}/use-charge
+     * ---------------------------------------------
+     * Spend one charge of an item (a wand, a staff, and so on). The
+     * charge count drops by 1; the quantity never changes, and the
+     * item stays in the backpack at zero until it is refilled.
+     * Ownership: the service checks that the item belongs to the caller
+     * (or the caller is the DM) before spending it. Returns the
+     * updated character.
+     */
+    @PostMapping("/api/items/{id}/use-charge")
+    public PlayerCharacter useCharge(@PathVariable("id") Long id) {
+        return service.useCharge(id);
+    }
+
+    /*
+     * refillCharges() — POST /api/items/{id}/refill-charges
+     * -----------------------------------------------------
+     * Refill an item's charges back to full (its max). Ownership: the
+     * service checks that the item belongs to the caller (or the
+     * caller is the DM) before refilling it. Returns the updated
+     * character.
+     */
+    @PostMapping("/api/items/{id}/refill-charges")
+    public PlayerCharacter refillCharges(@PathVariable("id") Long id) {
+        return service.refillCharges(id);
     }
 
     /*

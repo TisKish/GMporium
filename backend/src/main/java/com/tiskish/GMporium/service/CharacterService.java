@@ -490,7 +490,15 @@ public class CharacterService {
     public InventoryItem addItem(Long characterId, String name, int quantity, String notes,
             ItemCategory category, ItemSubcategory subcategory,
             double weight, Rarity rarity,
-            String description, String effectText, BigDecimal price, List<String> tagNames) {
+            String description, String effectText, BigDecimal price, Integer maxCharges, Integer currentCharges,
+            List<String> tagNames) {
+        // ... existing weight/price checks, then add these two ...
+        if (maxCharges != null && maxCharges < 0) {
+            throw new IllegalArgumentException("max charges cannot be negative");
+        }
+        if (currentCharges != null && currentCharges < 0) {
+            throw new IllegalArgumentException("charges left cannot be negative");
+        }
         if (weight < 0) {
             throw new IllegalArgumentException("item weight cannot be negative");
         }
@@ -508,6 +516,14 @@ public class CharacterService {
         item.setDescription(description == null || description.isBlank() ? null : description.trim());
         item.setEffectText(effectText == null || effectText.isBlank() ? null : effectText.trim());
         item.setPrice(price);
+        // Charges: a null max means "this item has no charges at all",
+        // so the current count is stored null too, whatever was sent.
+        // With a max, a missing current count means "start full", and
+        // a count above the max is pulled back down to the max: an item
+        // can never hold more charges than it was made to hold.
+        item.setMaxCharges(maxCharges);
+        item.setCurrentCharges(maxCharges == null ? null
+                : (currentCharges == null ? maxCharges : Math.min(currentCharges, maxCharges)));
         // Tags arrive as plain names from the caller ("Healing", " magical ").
         // resolveTags() cleans them up and turns them into Tag rows.
         item.setTags(resolveTags(tagNames));
@@ -552,7 +568,7 @@ public class CharacterService {
         return addItem(characterId, entry.getName(), quantity, null,
                 entry.getCategory(), entry.getSubcategory(),
                 entry.getWeight(), entry.getRarity(),
-                entry.getDescription(), entry.getEffectText(), entry.getPrice(),
+                entry.getDescription(), entry.getEffectText(), entry.getPrice(), entry.getMaxCharges(), null,
                 entry.getTags().stream().map(Tag::getName).toList());
     }
 
@@ -865,6 +881,37 @@ public class CharacterService {
             items.delete(item);
         }
         return c;
+    }
+
+    // useCharge(): spend one charge of an item (a wand, a staff).
+    // The count drops by 1; the quantity never changes, because
+    // spending a charge does not spend the item itself. At zero the
+    // item stays in the backpack, empty, until it is refilled.
+    @Transactional
+    public PlayerCharacter useCharge(Long itemId) {
+        InventoryItem item = findItem(itemId);
+        requireAccess(item.getCharacter());
+        if (item.getMaxCharges() == null) {
+            throw new IllegalArgumentException("This item has no charges to spend");
+        }
+        if (item.getCurrentCharges() == null || item.getCurrentCharges() <= 0) {
+            throw new IllegalArgumentException("No charges left");
+        }
+        item.setCurrentCharges(item.getCurrentCharges() - 1);
+        return item.getCharacter();
+    }
+
+    // refillCharges(): refill an item's charges back to full (its max).
+    // This is the morning-after-a-long-rest action for a wand.
+    @Transactional
+    public PlayerCharacter refillCharges(Long itemId) {
+        InventoryItem item = findItem(itemId);
+        requireAccess(item.getCharacter());
+        if (item.getMaxCharges() == null) {
+            throw new IllegalArgumentException("This item has no charges to refill");
+        }
+        item.setCurrentCharges(item.getMaxCharges());
+        return item.getCharacter();
     }
 
     /*

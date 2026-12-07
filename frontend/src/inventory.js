@@ -321,6 +321,19 @@ export function sortedTags(tags) {
 }
 
 /*
+ * hasCharges(item): DOES THIS ITEM HOLD CHARGES?
+ * ----------------------------------------------
+ * An item holds charges when it has a max charge count (maxCharges
+ * is a number, not null): a wand with 7 charges, a staff with 10.
+ * Most items have no max, so this is false for them, and the charges
+ * parts of the screen stay hidden. Used by the charges summary on the
+ * category grid and by both detail sheets.
+ */
+export function hasCharges(item) {
+  return item != null && item.maxCharges !== null && item.maxCharges !== undefined;
+}
+
+/*
  * formatPrice(price): HOW A PRICE IS SHOWN
  * ----------------------------------------
  * Prices are stored in gold pieces (a number like 50, or 0.5 for a

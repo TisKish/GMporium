@@ -72,8 +72,9 @@ public final class Requests {
     /*
      * CreateItemRequest: the body for "add an inventory item".
      * -------------------------------------------------------
-     * Eleven fields, in order: name, quantity, notes, category,
-     * subcategory, weight, rarity, description, effectText, price, tags.
+     * Thirteen fields, in order: name, quantity, notes, category,
+     * subcategory, weight, rarity, description, effectText, price,
+     * maxCharges, currentCharges, tags.
      * - name must not be blank (@NotBlank), and quantity must be at
      * least 1 (@Min(1)): you cannot add zero of an item.
      * - notes is free text and may be left out (null means "no notes").
@@ -93,15 +94,22 @@ public final class Requests {
      * - price is the cost in gold pieces, with two decimal places.
      * It may be left out (null means "price unknown"), and must not
      * be negative when it is supplied (@DecimalMin("0.0")).
+     * - maxCharges is how many charges the item holds when full. It
+     * may be left out (null means "this item has no charges"), and
+     * must not be negative when it is supplied (@Min(0)).
+     * - currentCharges is how many are left right now. It may be left
+     * out (null means "start full"), and must not be negative when
+     * it is supplied (@Min(0)). Above the max, the service pulls it
+     * back down to the max.
      * - tags is a list of short labels, for example ["healing",
      * "magical"]. It may be left out (null means "no tags"). The
      * service lowercases them and reuses tag rows that already exist.
      * Example body:
-     * {"name": "Healing Potion", "quantity": 1, "category": "POTION",
-     * "weight": 0.5, "rarity": "COMMON",
-     * "description": "A red liquid in a small glass vial.",
-     * "effectText": "Restores 2d4+2 hit points when drunk.",
-     * "price": 50, "tags": ["healing", "potion"]}
+     * {"name": "Wand of Fireballs", "quantity": 1, "category": "TREASURE",
+     * "weight": 1, "rarity": "RARE",
+     * "description": "A charred oak wand, warm to the touch.",
+     * "effectText": "7 charges. Cast fireball, spending 1 charge.",
+     * "price": 500, "maxCharges": 7, "tags": ["wand", "fire"]}
      */
     public record CreateItemRequest(@NotBlank String name, @Min(1) int quantity, String notes,
             ItemCategory category, ItemSubcategory subcategory,
@@ -110,6 +118,8 @@ public final class Requests {
             String description,
             String effectText,
             @DecimalMin(value = "0.0", message = "price must not be negative") BigDecimal price,
+            @Min(0) Integer maxCharges,
+            @Min(0) Integer currentCharges,
             List<String> tags) {
     }
 

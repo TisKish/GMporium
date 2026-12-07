@@ -200,6 +200,24 @@ class CatalogTest {
     }
 
     /*
+     * TEST: addFromCatalogCopiesMaxChargesAndStartsFull()
+     * --------------------------------------------------
+     * A catalog entry with a max charge count must pass that max to
+     * the copy, and the copy starts full: a wand with 7 charges in the
+     * catalog lands in the backpack at 7 of 7, ready to spend.
+     */
+    @Test
+    void addFromCatalogCopiesMaxChargesAndStartsFull() {
+        PlayerCharacter c = newCharacter("Test");
+        CatalogItem sword = findCatalog("Longsword");
+        sword.setMaxCharges(7);
+        catalog.save(sword);
+        InventoryItem added = service.addFromCatalog(c.getId(), sword.getId(), 1);
+        assertEquals(7, added.getMaxCharges());
+        assertEquals(7, added.getCurrentCharges());
+    }
+
+    /*
      * TEST: playerCannotAddCatalogItemToAnotherPlayersCharacter()
      * ----------------------------------------------------------
      * A player logged in as "uri" must not be able to add a catalog

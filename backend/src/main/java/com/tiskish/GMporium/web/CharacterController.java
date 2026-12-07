@@ -209,7 +209,8 @@ public class CharacterController {
         return service.addItem(id, body.name(), body.quantity(), body.notes(),
                 body.category(), body.subcategory(),
                 body.weight() == null ? 0 : body.weight(), body.rarity(),
-                body.description(), body.effectText(), body.price(), body.tags())
+                body.description(), body.effectText(), body.price(),
+                body.maxCharges(), body.currentCharges(), body.tags())
                 .getCharacter();
     }
 

@@ -9,7 +9,8 @@
  *     list: the DM gets the whole party, a player gets only their own
  *     character. This call also doubles as the login check.
  *   - the item calls (addItem, dropItem, equipItem, unequipItem,
- *     useItem): change one item. Every one of them returns the UPDATED
+ *     useItem, useCharge, refillCharges): change one item. Every one
+ *     of them returns the UPDATED
  *     character, so the screen can swap it straight in with no extra
  *     request.
  *
@@ -130,6 +131,18 @@ export const api = {
   useItem: (id) =>
     request(`/api/items/${id}/use`, { method: "POST" }),
 
+  // Spend one charge of an item (a wand, a staff, and so on). The
+  // charge count drops by 1; the quantity never changes, and the item
+  // stays in the backpack at zero until it is refilled. Returns the
+  // updated character.
+  useCharge: (id) =>
+    request(`/api/items/${id}/use-charge`, { method: "POST" }),
+
+  // Refill an item's charges back to full (its max). Returns the
+  // updated character.
+  refillCharges: (id) =>
+    request(`/api/items/${id}/refill-charges`, { method: "POST" }),
+
   // Search the shared item catalog (the standard items). An empty
   // query browses instead: with a category it browses that category,
   // without one it browses the whole catalog. Returns up to 20
@@ -142,8 +155,8 @@ export const api = {
 
   // Add a catalog item to a character's inventory. Only the catalog
   // entry's id and the quantity travel: the backend copies the name,
-  // price, description, effect text, and tags from the catalog itself.
-  // Returns the updated character.
+  // price, description, effect text, max charges, and tags from the
+  // catalog itself. Returns the updated character.
   addFromCatalog: (characterId, catalogItemId, quantity) =>
     request(`/api/characters/${characterId}/items/from-catalog`, {
       method: "POST",

@@ -38,6 +38,7 @@ import {
   RARITIES,
   SUBCATEGORIES_BY_CATEGORY,
   SUBCATEGORY_LABELS,
+  hasCharges,
 } from "./inventory";
 
 /*
@@ -104,6 +105,8 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
     description: "",
     effectText: "",
     price: "",
+    maxCharges: "",
+    currentCharges: "",
     tags: "",
     notes: "",
   });
@@ -164,12 +167,17 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
         weight: Number(form.weight),
         // An empty price box sends null ("price unknown"), not 0:
         // 0 would mean the item is free. The tags line is split on
-        // commas into a list, with empty pieces dropped.
+        // commas into a list, with empty pieces dropped. Charges work
+        // the same way: an empty max sends null ("no charges"), and an
+        // empty "charges left" sends null too, which the backend reads
+        // as "start full".
         price: form.price === "" ? null : Number(form.price),
+        maxCharges: form.maxCharges === "" ? null : Number(form.maxCharges),
+        currentCharges: form.currentCharges === "" ? null : Number(form.currentCharges),
         tags: form.tags.split(",").map((s) => s.trim()).filter((s) => s !== ""),
       })
     );
-    setForm({ name: "", quantity: 1, category: "MISC", subcategory: "NONE", weight: 0, rarity: "COMMON", description: "", effectText: "", price: "", tags: "", notes: "" });
+    setForm({ name: "", quantity: 1, category: "MISC", subcategory: "NONE", weight: 0, rarity: "COMMON", description: "", effectText: "", price: "", maxCharges: "", currentCharges: "", tags: "", notes: "" });
     setShowAdd(false);
   }
 
@@ -206,8 +214,55 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
   const weightPct = capacity > 0 ? Math.min(100, (totalWeight / capacity) * 100) : 0;
   const overCapacity = capacity > 0 && totalWeight > capacity;
 
+  // The items with charges (a wand, a staff), for the summary at the
+  // top of the screen. hasCharges() is true when the item has a max
+  // charge count; most items have none, so this list is usually short.
+  const chargedItems = (character.items ?? []).filter(hasCharges);
+
   return (
     <div>
+      {/*
+        THE CHARGES SUMMARY
+        -------------------
+        One place for every item with charges, at the top of the
+        inventory screen, above the category tiles. Each row shows the
+        item's name and how many charges are left ("3 / 7"), with a
+        Use button that spends one charge right here, without opening
+        the item. The row turns red at zero, so a spent wand is easy
+        to spot. The whole card only appears when the character owns
+        at least one item with charges: with none, there is nothing to
+        track, and the screen stays clean.
+      */}
+      {chargedItems.length > 0 && (
+        <IonCard className="chargecard">
+          <IonCardHeader>
+            <IonCardTitle>Charges</IonCardTitle>
+          </IonCardHeader>
+          <IonList>
+            {chargedItems.map((item) => (
+              <IonItem key={item.id}>
+                <IonLabel>
+                  {item.name}
+                  <p>
+                    <IonText color={item.currentCharges > 0 ? undefined : "danger"}>
+                      {item.currentCharges ?? 0} / {item.maxCharges} charges left
+                    </IonText>
+                  </p>
+                </IonLabel>
+                <IonButton
+                  slot="end"
+                  size="small"
+                  color={item.currentCharges > 0 ? "primary" : "danger"}
+                  disabled={!item.currentCharges || item.currentCharges <= 0}
+                  onClick={() => mutate(() => api.useCharge(item.id))}
+                >
+                  Use
+                </IonButton>
+              </IonItem>
+            ))}
+          </IonList>
+        </IonCard>
+      )}
       {/*
         THE GRID OF CATEGORY TILES
         --------------------------
@@ -585,6 +640,30 @@ export default function CategoryGrid({ character, onSelect, onChange }) {
                   step="0.01"
                   value={form.price}
                   onIonInput={(e) => setForm({ ...form, price: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Max charges (optional)"
+                  labelPlacement="stacked"
+                  placeholder="7, for a wand"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.maxCharges}
+                  onIonInput={(e) => setForm({ ...form, maxCharges: e.detail.value ?? "" })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Charges left (optional, blank = full)"
+                  labelPlacement="stacked"
+                  placeholder="Leave blank for a fresh item"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.currentCharges}
+                  onIonInput={(e) => setForm({ ...form, currentCharges: e.detail.value ?? "" })}
                 />
               </IonItem>
               <IonItem>

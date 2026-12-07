@@ -115,6 +115,19 @@ ion-input.amountinput { flex: 0 0 7rem; }
   color: var(--accent);
 }
 
+/* The charges row on an item detail sheet: the "3 / 7 charges left"
+   count on the left, the Use charge and Refill buttons beside it.
+   It shares the .row flex layout, with the count taking the space
+   that is left over. */
+.chargerow { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.75rem 0; }
+.chargerow p { margin: 0; flex: 1 1 auto; }
+
+/* The charges summary card at the top of the category grid: the same
+   card styling as the tiles, with its list of charged items inside.
+   IonList/IonItem supply the rows, so this only sets the spacing. */
+.chargecard { margin: 0 0 0.75rem 0; }
+.chargecard ion-list { padding: 0; }
+
 .error { color: var(--danger); }
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }

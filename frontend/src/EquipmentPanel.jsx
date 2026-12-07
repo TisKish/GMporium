@@ -24,6 +24,7 @@ import {
   equippedInSlot,
   formatPrice,
   formatText,
+  hasCharges,
   slotAcceptsText,
   sortedTags,
 } from "./inventory";
@@ -42,7 +43,9 @@ import {
  * - Tap an EQUIPPED item to see its details first: a sheet with the
  *   description, price, and tags, and an Unequip button. Nothing is
  *   unequipped until you tap that button, so you can check what you
- *   are holding before you take it off.
+ *   are holding before you take it off. If the item holds charges,
+ *   the sheet also shows the count with Use charge and Refill
+ *   buttons, which update in place and leave the sheet open.
  * - Tap an EMPTY slot to open the slot picker (the modal below). The
  *   picker lists only the backpack items that actually fit that slot,
  *   using the same (category, subcategory) rules as the backend. For
@@ -197,6 +200,15 @@ export default function EquipmentPanel({ character, onChange }) {
       </div>
     );
   }
+
+  // The equipped item on the detail sheet, re-read from the live
+  // character on every render. detailItem itself is a snapshot taken
+  // when the slot was tapped, so after a charge is spent the sheet
+  // would keep showing the old count. This lookup stays current, so
+  // the charge count updates in place while the sheet stays open.
+  const liveDetailItem = detailItem
+    ? character.items.find((i) => i.id === detailItem.id) ?? detailItem
+    : null;
 
   return (
     <div>
@@ -394,6 +406,37 @@ export default function EquipmentPanel({ character, onChange }) {
                       {tag.name}
                     </span>
                   ))}
+                </div>
+              )}
+              {/*
+                CHARGES
+                -------
+                Shown only for an item that holds charges (a wand, a
+                staff). The count reads from liveDetailItem, so it
+                updates in place after a charge is spent. The Use
+                charge button spends one (disabled at zero), and
+                Refill puts the count back to full. The sheet stays
+                open for both, unlike Unequip below, which closes it.
+              */}
+              {hasCharges(detailItem) && liveDetailItem && (
+                <div className="chargerow">
+                  <p>
+                    Charges: {liveDetailItem.currentCharges ?? 0} / {detailItem.maxCharges}
+                  </p>
+                  <IonButton
+                    size="small"
+                    disabled={!liveDetailItem.currentCharges || liveDetailItem.currentCharges <= 0}
+                    onClick={() => mutate(() => api.useCharge(detailItem.id))}
+                  >
+                    Use charge
+                  </IonButton>
+                  <IonButton
+                    size="small"
+                    fill="outline"
+                    onClick={() => mutate(() => api.refillCharges(detailItem.id))}
+                  >
+                    Refill
+                  </IonButton>
                 </div>
               )}
               <div className="row" style={{ marginTop: "1rem" }}>

@@ -78,6 +78,18 @@ public class CatalogItem {
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
 
+    /*
+     * MAX CHARGES: HOW MANY USES A COPY STARTS WITH
+     * ---------------------------------------------
+     * A wand in the catalog holds 7 charges when full, so a copy added
+     * to a backpack starts at 7 and runs down from there. NULL means
+     * "this item has no charges" (a sword, a rope). The catalog holds
+     * only the max: "how many are left" only makes sense on a copy
+     * once it is in a backpack, so current charges live on the
+     * inventory item, not here.
+     */
+    private Integer maxCharges;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "catalog_item_tags", joinColumns = @JoinColumn(name = "catalog_item_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private Set<Tag> tags = new HashSet<>();
@@ -174,6 +186,14 @@ public class CatalogItem {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public Integer getMaxCharges() {
+        return maxCharges;
+    }
+
+    public void setMaxCharges(Integer maxCharges) {
+        this.maxCharges = maxCharges;
     }
 
     public Set<Tag> getTags() {

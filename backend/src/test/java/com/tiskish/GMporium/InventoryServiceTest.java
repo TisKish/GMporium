@@ -72,7 +72,7 @@ class InventoryServiceTest {
          */
         private InventoryItem addItem(PlayerCharacter c, String name, ItemCategory category, double weight) {
                 return service.addItem(c.getId(), name, 1, null, category, ItemSubcategory.NONE, weight, Rarity.COMMON,
-                                null, null, null, List.of());
+                                null, null, null, null, null, List.of());
         }
 
         /*
@@ -148,7 +148,7 @@ class InventoryServiceTest {
                                 updated.getItems().get(0).getEquippedSlot());
                 InventoryItem greatsword = service.addItem(c.getId(), "Greatsword", 1, null,
                                 ItemCategory.WEAPON, ItemSubcategory.TWO_HANDED, 6, Rarity.COMMON, null, null, null,
-                                List.of());
+                                null, null, List.of());
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(greatsword.getId(), EquipmentSlot.OFF_HAND));
         }
@@ -167,7 +167,7 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem dagger = service.addItem(c.getId(), "Dagger", 1, null,
                                 ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 1, Rarity.COMMON, null, null, null,
-                                List.of("light"));
+                                null, null, List.of("light"));
                 PlayerCharacter updated = service.equipItem(dagger.getId(), EquipmentSlot.OFF_HAND);
                 assertEquals(EquipmentSlot.OFF_HAND,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -182,7 +182,8 @@ class InventoryServiceTest {
                 // A helmet that can actually go on the head: GEAR + HEAD.
                 // (The old helper passes NONE, and NONE fits no slot.)
                 InventoryItem helm = service.addItem(c.getId(), "Helmet", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.HEAD, 2, Rarity.COMMON, null, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 2, Rarity.COMMON, null, null, null, null, null,
+                                List.of());
                 service.equipItem(helm.getId(), EquipmentSlot.HEAD);
                 PlayerCharacter updated = service.unequipItem(helm.getId());
                 assertNull(updated.getItems().get(0).getEquippedSlot());
@@ -198,8 +199,8 @@ class InventoryServiceTest {
         void useConsumableDecrementsAndRemovesAtZero() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem potions = service.addItem(c.getId(), "Healing Potion", 2, null,
-                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null, null, null,
-                                List.of());
+                                ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null, null, null, null,
+                                null, List.of());
                 PlayerCharacter afterOne = service.useItem(potions.getId());
                 assertEquals(1, afterOne.getItems().get(0).getQuantity());
                 PlayerCharacter afterTwo = service.useItem(potions.getId());
@@ -229,7 +230,7 @@ class InventoryServiceTest {
         void addItemDefaultsCategoryWeightAndRarity() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem item = service.addItem(c.getId(), "Odd Rock", 1, null, null, null, 0, null, null, null,
-                                null, List.of());
+                                null, null, null, List.of());
                 assertEquals(ItemCategory.MISC, item.getCategory());
                 assertEquals(Rarity.COMMON, item.getRarity());
         }
@@ -256,9 +257,9 @@ class InventoryServiceTest {
         void totalWeightSumsWeightTimesQuantity() {
                 PlayerCharacter c = newCharacter("Test", 10);
                 service.addItem(c.getId(), "Rope", 1, null, ItemCategory.GEAR, ItemSubcategory.NONE, 10, Rarity.COMMON,
-                                null, null, null, List.of());
+                                null, null, null, null, null, List.of());
                 service.addItem(c.getId(), "Torch", 5, null, ItemCategory.GEAR, ItemSubcategory.NONE, 1, Rarity.COMMON,
-                                null, null, null, List.of());
+                                null, null, null, null, null, List.of());
                 assertEquals(15, service.findById(c.getId()).getTotalWeight());
         }
 
@@ -275,7 +276,8 @@ class InventoryServiceTest {
                 // The helmet example: GEAR + HEAD fits the HEAD slot.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, null, null, null,
+                                List.of());
                 PlayerCharacter updated = service.equipItem(helm.getId(), EquipmentSlot.HEAD);
                 assertEquals(EquipmentSlot.HEAD,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -286,8 +288,8 @@ class InventoryServiceTest {
                 // The clothes example: GEAR + CLOTHING fits the CLOTHES slot.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem robe = service.addItem(c.getId(), "Traveler's Robe", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.CLOTHING, 2, Rarity.COMMON, null, null, null,
-                                List.of());
+                                ItemCategory.GEAR, ItemSubcategory.CLOTHING, 2, Rarity.COMMON, null, null, null, null,
+                                null, List.of());
                 PlayerCharacter updated = service.equipItem(robe.getId(), EquipmentSlot.CLOTHES);
                 assertEquals(EquipmentSlot.CLOTHES,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -299,7 +301,8 @@ class InventoryServiceTest {
                 // so the helmet is refused by the CLOTHES slot.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem helm = service.addItem(c.getId(), "Horned Helm", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, null, List.of());
+                                ItemCategory.GEAR, ItemSubcategory.HEAD, 3, Rarity.COMMON, null, null, null, null, null,
+                                List.of());
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(helm.getId(), EquipmentSlot.CLOTHES));
         }
@@ -310,8 +313,8 @@ class InventoryServiceTest {
                 // The pair matters, not the category alone.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem chest = service.addItem(c.getId(), "Breastplate", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.CHEST, 5, Rarity.COMMON, null, null, null,
-                                List.of());
+                                ItemCategory.GEAR, ItemSubcategory.CHEST, 5, Rarity.COMMON, null, null, null, null,
+                                null, List.of());
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(chest.getId(), EquipmentSlot.HEAD));
         }
@@ -330,8 +333,8 @@ class InventoryServiceTest {
                 // A shield is GEAR + SHIELD, and the off-hand slot accepts it.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem shield = service.addItem(c.getId(), "Shield", 1, null,
-                                ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON, null, null, null,
-                                List.of());
+                                ItemCategory.GEAR, ItemSubcategory.SHIELD, 6, Rarity.COMMON, null, null, null, null,
+                                null, List.of());
                 PlayerCharacter updated = service.equipItem(shield.getId(), EquipmentSlot.OFF_HAND);
                 assertEquals(EquipmentSlot.OFF_HAND,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -342,8 +345,8 @@ class InventoryServiceTest {
                 // A ring is TREASURE + RING, and both ring slots accept it.
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem ring = service.addItem(c.getId(), "Ring of Protection", 1, null,
-                                ItemCategory.TREASURE, ItemSubcategory.RING, 0.1, Rarity.RARE, null, null, null,
-                                List.of());
+                                ItemCategory.TREASURE, ItemSubcategory.RING, 0.1, Rarity.RARE, null, null, null, null,
+                                null, List.of());
                 PlayerCharacter updated = service.equipItem(ring.getId(), EquipmentSlot.RING_2);
                 assertEquals(EquipmentSlot.RING_2,
                                 updated.getItems().get(0).getEquippedSlot());
@@ -378,12 +381,84 @@ class InventoryServiceTest {
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 "A red liquid in a small glass vial.",
                                 "Restores 2d4+2 hit points when drunk.",
-                                new BigDecimal("50"), List.of("healing", "potion"));
+                                new BigDecimal("50"), null, null, List.of("healing", "potion"));
                 assertEquals("A red liquid in a small glass vial.", potion.getDescription());
                 assertEquals("Restores 2d4+2 hit points when drunk.", potion.getEffectText());
                 assertEquals(new BigDecimal("50"), potion.getPrice());
                 assertEquals(2, potion.getTags().size());
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
+        }
+
+        @Test
+        void chargesAreSavedAndStartFull() {
+                // A wand added with a max of 7 charges and no starting count
+                // starts full: max 7, current 7.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem wand = service.addItem(c.getId(), "Wand of Fireballs", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.RARE,
+                                null, null, null, 7, null, List.of());
+                assertEquals(7, wand.getMaxCharges());
+                assertEquals(7, wand.getCurrentCharges());
+        }
+
+        @Test
+        void chargesLeftCanStartBelowMax() {
+                // A half-spent wand found on the road: max 7, current 3.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem wand = service.addItem(c.getId(), "Wand of Fireballs", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.RARE,
+                                null, null, null, 7, 3, List.of());
+                assertEquals(7, wand.getMaxCharges());
+                assertEquals(3, wand.getCurrentCharges());
+        }
+
+        @Test
+        void useChargeSpendsOneCharge() {
+                // Spending a charge drops the count by 1, and the quantity
+                // (how many wands) never changes.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem wand = service.addItem(c.getId(), "Wand of Fireballs", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.RARE,
+                                null, null, null, 7, null, List.of());
+                PlayerCharacter updated = service.useCharge(wand.getId());
+                InventoryItem spent = updated.getItems().get(0);
+                assertEquals(6, spent.getCurrentCharges());
+                assertEquals(1, spent.getQuantity());
+        }
+
+        @Test
+        void useChargeAtZeroIsRejected() {
+                // A one-charge wand spends its last charge, then refuses the
+                // next one. The wand itself stays in the backpack, empty.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem wand = service.addItem(c.getId(), "Wand of Magic Missiles", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.UNCOMMON,
+                                null, null, null, 1, null, List.of());
+                service.useCharge(wand.getId());
+                assertThrows(IllegalArgumentException.class, () -> service.useCharge(wand.getId()));
+        }
+
+        @Test
+        void useChargeOnItemWithoutChargesIsRejected() {
+                // A sword has no charges at all, so there is nothing to spend.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem sword = service.addItem(c.getId(), "Longsword", 1, null,
+                                ItemCategory.WEAPON, ItemSubcategory.MAIN_HAND, 3, Rarity.COMMON,
+                                null, null, null, null, null, List.of());
+                assertThrows(IllegalArgumentException.class, () -> service.useCharge(sword.getId()));
+        }
+
+        @Test
+        void refillChargesRestoresToFull() {
+                // Two charges spent, then a refill brings the wand back to 7.
+                PlayerCharacter c = newCharacter("Test", 10);
+                InventoryItem wand = service.addItem(c.getId(), "Wand of Fireballs", 1, null,
+                                ItemCategory.TREASURE, ItemSubcategory.NONE, 1, Rarity.RARE,
+                                null, null, null, 7, null, List.of());
+                service.useCharge(wand.getId());
+                service.useCharge(wand.getId());
+                PlayerCharacter updated = service.refillCharges(wand.getId());
+                assertEquals(7, updated.getItems().get(0).getCurrentCharges());
         }
 
         @Test
@@ -394,10 +469,10 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem first = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                                null, null, null, List.of("healing"));
+                                null, null, null, null, null, List.of("healing"));
                 InventoryItem second = service.addItem(c.getId(), "Potion of Greater Healing", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.UNCOMMON,
-                                null, null, null, List.of("healing"));
+                                null, null, null, null, null, List.of("healing"));
                 Long firstTagId = first.getTags().iterator().next().getId();
                 Long secondTagId = second.getTags().iterator().next().getId();
                 assertEquals(firstTagId, secondTagId);
@@ -411,7 +486,8 @@ class InventoryServiceTest {
                 PlayerCharacter c = newCharacter("Test", 10);
                 InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
-                                null, null, null, List.of("Healing", " healing ", "healing", "  ", "potion"));
+                                null, null, null, null, null,
+                                List.of("Healing", " healing ", "healing", "  ", "potion"));
                 assertEquals(2, potion.getTags().size());
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("healing"));
                 assertTrue(potion.getTags().stream().map(tag -> tag.getName()).toList().contains("potion"));
@@ -425,6 +501,6 @@ class InventoryServiceTest {
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.addItem(c.getId(), "Cursed Coin", 1, null,
                                                 ItemCategory.TREASURE, ItemSubcategory.NONE, 0.1, Rarity.COMMON,
-                                                null, null, new BigDecimal("-5"), List.of()));
+                                                null, null, new BigDecimal("-5"), null, null, List.of()));
         }
 }
