@@ -150,7 +150,7 @@ class CatalogTest {
                         PageRequest.of(0, 20));
         List<String> names = found.stream().map(CatalogItem::getName).toList();
         assertEquals(2, found.size());
-        assertTrue(names.contains("Healing Potion"));
+        assertTrue(names.contains("Potion of Healing"));
         assertTrue(names.contains("Potion of Greater Healing"));
         assertFalse(names.contains("Scroll of Cure Wounds"));
     }

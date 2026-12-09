@@ -11,7 +11,7 @@ import java.util.Set;
  * One tag: a short label stuck on an item, like "healing", "magical",
  * or "cursed". Tags live in their own table (the tags table) instead of
  * being typed into each item, because many items can share one tag: two
- * different healing potions both point at the same "healing" row, so
+ * different Potion of Healings both point at the same "healing" row, so
  * renaming a tag later means changing one row, not every item.
  *
  * HOW TAGS CONNECT TO ITEMS

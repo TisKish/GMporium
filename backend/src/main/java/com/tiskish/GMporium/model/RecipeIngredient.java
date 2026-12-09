@@ -7,7 +7,7 @@ import jakarta.persistence.*;
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
  * One ingredient of one recipe: "2 x Mandrake Root" on the "Brew
- * Healing Potion" recipe. A recipe holds a list of these; each one is
+ * Potion of Healing" recipe. A recipe holds a list of these; each one is
  * an item name plus a count for ONE craft. (A craft of 3 potions
  * consumes 3 times each count: the multiplying happens in the service,
  * not here.)

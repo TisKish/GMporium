@@ -9,7 +9,7 @@ import java.util.Set;
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
  * One entry in the shared item catalog: a known, standard item, like a
- * longsword or a healing potion, with its description, price, and tags
+ * longsword or a Potion of Healing, with its description, price, and tags
  * already filled in. This is the "item database" players search when
  * they add an item, instead of typing everything in by hand.
  *
@@ -40,7 +40,7 @@ import java.util.Set;
  *   for a weight but wrong for money.
  * - tags: short labels like "healing" or "melee". Many-to-many, like
  *   inventory items, but through the catalog_item_tags table, and
- *   reusing the same Tag rows: a catalog healing potion and a
+ *   reusing the same Tag rows: a catalog Potion of Healing and a
  *   homebrew healing draught both point at the one "healing" tag.
  */
 @Entity

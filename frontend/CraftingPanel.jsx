@@ -476,7 +476,7 @@ export default function CraftingPanel({ character, isDm, onChange }) {
                     <IonInput
                       label="Recipe name"
                       labelPlacement="stacked"
-                      placeholder="Brew Healing Potion"
+                      placeholder="Brew Potion of Healing"
                       value={form.name}
                       onIonInput={(e) =>
                         setForm({ ...form, name: e.detail.value ?? "" })
@@ -524,7 +524,7 @@ export default function CraftingPanel({ character, isDm, onChange }) {
                         <IonInput
                           label="Finished item (search the catalog)"
                           labelPlacement="stacked"
-                          placeholder="Healing Potion"
+                          placeholder="Potion of Healing"
                           value={outputQuery}
                           onIonInput={(e) =>
                             setOutputQuery(e.detail.value ?? "")

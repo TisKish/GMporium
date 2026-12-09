@@ -27,7 +27,7 @@ import java.util.List;
  *   match an inventory item's name exactly, including capital
  *   letters, because ingredient and tool matching is by name.
  * - output: the catalog item one craft yields, for example the
- *   Healing Potion entry. A link to the catalog (not a copy of the
+ *   Potion of Healing entry. A link to the catalog (not a copy of the
  *   fields), so a crafted potion arrives with its category, tags,
  *   price, and everything else already attached. The output must
  *   already exist in the catalog: a recipe cannot yield an item the

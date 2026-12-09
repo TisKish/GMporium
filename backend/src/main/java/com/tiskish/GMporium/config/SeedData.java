@@ -190,7 +190,7 @@ public class SeedData implements CommandLineRunner {
                                 Rarity.COMMON, "A small emblem of Uri's faith, used as a spellcasting focus.",
                                 new BigDecimal("5"),
                                 List.of("holy", "focus"), EquipmentSlot.NECK);
-                addItem(uri, "Healing Potion", 2, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
+                addItem(uri, "Potion of Healing", 2, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
                                 Rarity.COMMON,
                                 "A red liquid that restores 2d4+2 hit points when drunk.", new BigDecimal("50"),
                                 List.of("healing", "potion"), null);
@@ -232,7 +232,7 @@ public class SeedData implements CommandLineRunner {
                                 "A day's worth of dried food. Tastes like nothing, keeps you walking.",
                                 new BigDecimal("0.5"),
                                 List.of("food"), null);
-                addItem(etsuko, "Healing Potion", 1, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
+                addItem(etsuko, "Potion of Healing", 1, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
                                 Rarity.COMMON,
                                 "A red liquid that restores 2d4+2 hit points when drunk.", new BigDecimal("50"),
                                 List.of("healing", "potion"), null);
@@ -261,7 +261,7 @@ public class SeedData implements CommandLineRunner {
                 addItem(jelly, "Herbalism Kit", 1, null, ItemCategory.TOOL, ItemSubcategory.NONE, 3, Rarity.COMMON,
                                 "Pouches, clippers, and vials for gathering and preparing herbs.", new BigDecimal("5"),
                                 List.of("tool", "herbalism"), null);
-                addItem(jelly, "Healing Potion", 1, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
+                addItem(jelly, "Potion of Healing", 1, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
                                 Rarity.COMMON,
                                 "A red liquid that restores 2d4+2 hit points when drunk.", new BigDecimal("50"),
                                 List.of("healing", "potion"), null);
@@ -292,7 +292,7 @@ public class SeedData implements CommandLineRunner {
                 addItem(odessa, "Thieves' Tools", 1, null, ItemCategory.TOOL, ItemSubcategory.NONE, 1, Rarity.COMMON,
                                 "Lockpicks, a file, and a small mirror, in a leather roll.", new BigDecimal("25"),
                                 List.of("tool", "thieves"), null);
-                addItem(odessa, "Healing Potion", 2, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
+                addItem(odessa, "Potion of Healing", 2, "2d4+2", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
                                 Rarity.COMMON,
                                 "A red liquid that restores 2d4+2 hit points when drunk.", new BigDecimal("50"),
                                 List.of("healing", "potion"), null);
@@ -433,7 +433,7 @@ public class SeedData implements CommandLineRunner {
          * the rest), with PHB prices and one-line descriptions. Prices
          * are gold pieces; weights are pounds for one unit. The tags are
          * the same shared tag rows the inventories use, so a catalog
-         * healing potion and a homebrew healing draught both carry the
+         * Potion of Healing and a homebrew healing draught both carry the
          * one "healing" tag.
          *
          * To add a standard item to the catalog later, add one line below
@@ -555,7 +555,7 @@ public class SeedData implements CommandLineRunner {
                                 "Hammers, tongs, and bellows for working metal.", new BigDecimal("20"),
                                 List.of("tool", "smithing"));
                 // POTIONS.
-                addCatalogItem("Healing Potion", ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
+                addCatalogItem("Potion of Healing", ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 "A red liquid that restores 2d4+2 hit points when drunk.", new BigDecimal("50"),
                                 List.of("healing", "potion"));
                 addCatalogItem("Potion of Greater Healing", ItemCategory.POTION, ItemSubcategory.NONE, 0.5,
@@ -606,7 +606,7 @@ public class SeedData implements CommandLineRunner {
          * SEED THE RECIPES (ONLY WHEN THE TABLE IS EMPTY)
          * ---------------------------------------------
          * Two example recipes, both needing a Herbalism Kit: a free
-         * healing potion from 2 Mandrake Root, and an antitoxin from
+         * Potion of Healing from 2 Mandrake Root, and an antitoxin from
          * 1 Mandrake Root for 25 gold. They run on first boot even when
          * the characters already exist, because they check their own
          * table, so your current database gets them on the next start.
@@ -617,7 +617,7 @@ public class SeedData implements CommandLineRunner {
                 if (recipes.count() > 0) {
                         return; // recipes already seeded, do nothing
                 }
-                addRecipe("Brew Healing Potion", "Herbalism Kit", "Healing Potion", 1, null,
+                addRecipe("Brew Potion of Healing", "Herbalism Kit", "Potion of Healing", 1, null,
                                 List.of(new RecipeIngredient("Mandrake Root", 2)));
                 addRecipe("Brew Antitoxin", "Herbalism Kit", "Antitoxin", 1, 25,
                                 List.of(new RecipeIngredient("Mandrake Root", 1)));

@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * @Transactional on the class rolls back every change after each test,
  * so tests never pollute each other. SeedData runs too, so the catalog
  * already holds the standard items when these tests start: "Herbalism
- * Kit", "Mandrake Root", "Healing Potion", and "Antitoxin" are all
+ * Kit", "Mandrake Root", "Potion of Healing", and "Antitoxin" are all
  * seeded, so the recipes below use real catalog names.
  * The helpers below keep the tests short: newCharacter() makes a test
  * character, loginAs() pretends a user is logged in, findCatalog()
  * looks a seeded catalog entry up by name, giveItem() puts an item
  * in the character's backpack, and makePotionRecipe() builds the
- * "Brew Healing Potion" recipe (Herbalism Kit, 2 x Mandrake Root,
+ * "Brew Potion of Healing" recipe (Herbalism Kit, 2 x Mandrake Root,
  * free) and the "Brew Antitoxin" recipe (Herbalism Kit, 1 x Mandrake
  * Root, 25 gp).
  */
@@ -118,7 +118,7 @@ class CraftingTest {
      * HELPER: findCatalog()
      * ---------------------
      * Look a seeded catalog entry up by its exact name. The catalog is
-     * seeded by SeedData, so "Healing Potion" is always there. If the
+     * seeded by SeedData, so "Potion of Healing" is always there. If the
      * name is wrong, the test fails here with a clear message instead
      * of a confusing null further down.
      */
@@ -158,13 +158,13 @@ class CraftingTest {
     /*
      * HELPER: makePotionRecipe()
      * -------------------------
-     * Build the "Brew Healing Potion" recipe: it needs a Herbalism
+     * Build the "Brew Potion of Healing" recipe: it needs a Herbalism
      * Kit, consumes 2 x Mandrake Root, costs nothing, and yields
-     * 1 Healing Potion. The recipe is saved and returned.
+     * 1 Potion of Healing. The recipe is saved and returned.
      */
     private Recipe makePotionRecipe() {
-        return service.createRecipe("Brew Healing Potion", "Herbalism Kit",
-                findCatalog("Healing Potion").getId(), 1, null,
+        return service.createRecipe("Brew Potion of Healing", "Herbalism Kit",
+                findCatalog("Potion of Healing").getId(), 1, null,
                 List.of(new RecipeIngredient("Mandrake Root", 2)));
     }
 
@@ -216,7 +216,7 @@ class CraftingTest {
      * ---------------------------------------------
      * Brewing one potion with 2 Mandrake Root in the pack leaves no
      * roots behind (the stack hits zero and is removed) and adds
-     * 1 Healing Potion.
+     * 1 Potion of Healing.
      */
     @Test
     void craftConsumesIngredientsAndYieldsOutput() {
@@ -227,7 +227,7 @@ class CraftingTest {
 
         PlayerCharacter updated = service.craftRecipe(c.getId(), recipe.getId(), 1);
         assertEquals(0, countOf(updated, "Mandrake Root"));
-        assertEquals(1, countOf(updated, "Healing Potion"));
+        assertEquals(1, countOf(updated, "Potion of Healing"));
     }
 
     /*
@@ -246,7 +246,7 @@ class CraftingTest {
 
         PlayerCharacter updated = service.craftRecipe(c.getId(), recipe.getId(), 2);
         assertEquals(0, countOf(updated, "Mandrake Root"));
-        assertEquals(2, countOf(updated, "Healing Potion"));
+        assertEquals(2, countOf(updated, "Potion of Healing"));
     }
 
     /*
@@ -267,7 +267,7 @@ class CraftingTest {
                 () -> service.craftRecipe(c.getId(), recipe.getId(), 1));
         PlayerCharacter unchanged = service.findById(c.getId());
         assertEquals(1, countOf(unchanged, "Mandrake Root"));
-        assertEquals(0, countOf(unchanged, "Healing Potion"));
+        assertEquals(0, countOf(unchanged, "Potion of Healing"));
     }
 
     /*
@@ -380,8 +380,8 @@ class CraftingTest {
     void createRecipeRejectsDuplicateName() {
         makePotionRecipe();
         assertThrows(IllegalArgumentException.class, () -> service.createRecipe(
-                "Brew Healing Potion", "Herbalism Kit",
-                findCatalog("Healing Potion").getId(), 1, null,
+                "Brew Potion of Healing", "Herbalism Kit",
+                findCatalog("Potion of Healing").getId(), 1, null,
                 List.of(new RecipeIngredient("Mandrake Root", 2))));
     }
 

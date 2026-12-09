@@ -10,7 +10,7 @@ import java.util.Set;
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
  * This is one line on a character's inventory list: one item, like a
- * longsword or a healing potion. Each row in the inventory_items
+ * longsword or a Potion of Healing. Each row in the inventory_items
  * database table is one of these objects. It holds the item's name,
  * how many of them there are, what kind of item it is (category +
  * subcategory), how heavy it is, how rare it is, which paper-doll
@@ -38,7 +38,7 @@ public class InventoryItem {
      * - quantity: how many of this item are in the stack. It starts at
      * 1. A stack of 20 arrows has quantity 20. Using a consumable
      * drops this by 1, and the stack disappears at 0.
-     * - notes: free text, for example "2d4+2" on a healing potion or
+     * - notes: free text, for example "2d4+2" on a Potion of Healing or
      * "+2 AC" on a shield. May be empty (null means "no notes").
      */
     @Id
@@ -106,7 +106,7 @@ public class InventoryItem {
      * -----------------------------------------
      * Stored as a decimal with two places (DECIMAL(10,2) in the
      * database), so 0.5 gp for a ration is exact and 50 gp for a
-     * healing potion is exact. A BigDecimal is used instead of a double
+     * Potion of Healing is exact. A BigDecimal is used instead of a double
      * on purpose: doubles store numbers approximately (0.1 + 0.2 is not
      * quite 0.3 in a double), which is fine for a weight but wrong for
      * money. May be empty (null means "price unknown"), and the

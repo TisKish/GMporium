@@ -214,7 +214,7 @@ public final class Requests {
      * item name, for example "Herbalism Kit". Owning it is what
      * makes the recipe visible; the tool itself is never consumed.
      * - outputCatalogItemId is the catalog item one craft yields, for
-     * example the Healing Potion entry. The output must already
+     * example the Potion of Healing entry. The output must already
      * exist in the catalog, so a crafted item arrives with its
      * category, tags, price, and everything else already attached.
      * - outputQuantity is how many of that item one craft makes,
@@ -227,7 +227,7 @@ public final class Requests {
      * "quantity": 2}]. @NotNull means the list must be supplied, and
      * the service rejects an empty list and any count below 1.
      * Example body:
-     * {"name": "Brew Healing Potion", "toolName": "Herbalism Kit",
+     * {"name": "Brew Potion of Healing", "toolName": "Herbalism Kit",
      * "outputCatalogItemId": 38, "outputQuantity": 1, "goldCost": null,
      * "ingredients": [{"name": "Mandrake Root", "quantity": 2}]}
      */

@@ -126,7 +126,7 @@ class InventoryServiceTest {
                 InventoryItem sword = addItem(c, "Longsword", ItemCategory.WEAPON, 3);
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(sword.getId(), EquipmentSlot.HEAD));
-                InventoryItem potion = addItem(c, "Healing Potion", ItemCategory.POTION, 0.5);
+                InventoryItem potion = addItem(c, "Potion of Healing", ItemCategory.POTION, 0.5);
                 assertThrows(IllegalArgumentException.class,
                                 () -> service.equipItem(potion.getId(), EquipmentSlot.MAIN_HAND));
         }
@@ -286,7 +286,7 @@ class InventoryServiceTest {
         @Test
         void useConsumableDecrementsAndRemovesAtZero() {
                 PlayerCharacter c = newCharacter("Test", 10);
-                InventoryItem potions = service.addItem(c.getId(), "Healing Potion", 2, null,
+                InventoryItem potions = service.addItem(c.getId(), "Potion of Healing", 2, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON, null, null, null, null,
                                 null, List.of());
                 PlayerCharacter afterOne = service.useItem(potions.getId());
@@ -465,7 +465,7 @@ class InventoryServiceTest {
                 // A potion with all the detail fields filled in: flavor text,
                 // effect text, price, and tags, each saved in its own place.
                 PlayerCharacter c = newCharacter("Test", 10);
-                InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
+                InventoryItem potion = service.addItem(c.getId(), "Potion of Healing", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 "A red liquid in a small glass vial.",
                                 "Restores 2d4+2 hit points when drunk.",
@@ -624,7 +624,7 @@ class InventoryServiceTest {
                 // SAME tag row (same id), not two rows with the same name. That
                 // is what keeps the tags table clean as the party adds items.
                 PlayerCharacter c = newCharacter("Test", 10);
-                InventoryItem first = service.addItem(c.getId(), "Healing Potion", 1, null,
+                InventoryItem first = service.addItem(c.getId(), "Potion of Healing", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 null, null, null, null, null, List.of("healing"));
                 InventoryItem second = service.addItem(c.getId(), "Potion of Greater Healing", 1, null,
@@ -641,7 +641,7 @@ class InventoryServiceTest {
                 // adding all three spellings must leave exactly one tag on the
                 // item, stored lowercase with no spaces.
                 PlayerCharacter c = newCharacter("Test", 10);
-                InventoryItem potion = service.addItem(c.getId(), "Healing Potion", 1, null,
+                InventoryItem potion = service.addItem(c.getId(), "Potion of Healing", 1, null,
                                 ItemCategory.POTION, ItemSubcategory.NONE, 0.5, Rarity.COMMON,
                                 null, null, null, null, null,
                                 List.of("Healing", " healing ", "healing", "  ", "potion"));

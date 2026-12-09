@@ -15,7 +15,7 @@ import java.util.List;
  * --------------------------------------
  * This is a "controller". Think of it as the front desk of the backend
  * for crafting: it receives a web request ("show me the recipes I can
- * use", "brew 3 healing potions", "add a new recipe"), passes it to
+ * use", "brew 3 Potion of Healings", "add a new recipe"), passes it to
  * CharacterService (the brains, in service/CharacterService.java),
  * and sends the answer back.
  *
