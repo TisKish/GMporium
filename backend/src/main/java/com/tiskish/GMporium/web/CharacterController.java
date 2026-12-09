@@ -186,6 +186,21 @@ public class CharacterController {
     }
 
     /*
+     * setGold() — POST /api/characters/{id}/gold
+     * ------------------------------------------
+     * Set how much gold a character carries, for example after the
+     * party splits loot. The body holds the new count, for example
+     * {"gold": 120}. The service rejects a negative count. Same
+     * ownership check as every other character change, inside the
+     * service. Returns the updated character.
+     */
+    @PostMapping("/{id}/gold")
+    public PlayerCharacter setGold(@PathVariable("id") Long id,
+            @Valid @RequestBody Requests.SetGoldRequest body) {
+        return service.setGold(id, body.gold());
+    }
+
+    /*
      * addResource() — POST /api/characters/{id}/resources
      * ---------------------------------------------------
      * Add a new tracked resource to a character, for example "Spell

@@ -108,7 +108,7 @@ export const CATEGORY_LABELS = {
   FOOD: "Food",
   GEAR: "Gear",
   TOOL: "Tools",
-  KEY: "Keys",
+  KEY: "Key Items",
   TREASURE: "Treasure",
   INGREDIENT: "Ingredients",
   COMPONENT: "Components",

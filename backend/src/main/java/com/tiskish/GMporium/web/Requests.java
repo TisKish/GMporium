@@ -175,4 +175,75 @@ public final class Requests {
      */
     public record SetQuantityRequest(@Min(0) int quantity) {
     }
+
+    /*
+     * CraftRecipeRequest: the body for "craft this recipe".
+     * ---------------------------------------------------
+     * One field: quantity, how many times to run the recipe (for
+     * example 3, to brew 3 potions at once). @Min(1) means a craft
+     * of 0 or fewer is rejected with a 400 (Bad Request) before the
+     * controller method even runs. The service checks the
+     * ingredients and gold for the whole batch before it takes
+     * anything, so a failed craft leaves the inventory untouched.
+     * Example body: {"quantity": 3}
+     */
+    public record CraftRecipeRequest(@Min(1) int quantity) {
+    }
+
+    /*
+     * SetGoldRequest: the body for "set this character's gold".
+     * -------------------------------------------------------
+     * One field: gold, the new gold-piece count (for example 120,
+     * after the party splits loot). @Min(0) means a negative count
+     * is rejected with a 400 (Bad Request) before the controller
+     * method even runs: a character cannot carry less than zero gold.
+     * Example body: {"gold": 120}
+     */
+    public record SetGoldRequest(@Min(0) int gold) {
+    }
+
+    /*
+     * CreateRecipeRequest: the body for "add a recipe to the book".
+     * -----------------------------------------------------------
+     * DM only. Six fields, in order: name, toolName,
+     * outputCatalogItemId, outputQuantity, goldCost, ingredients.
+     * - name is what the recipe is called, for example "Brew Healing
+     * Potion". @NotBlank means it cannot be empty or just spaces,
+     * and the service rejects a name the book already has.
+     * - toolName is the artisan tool the crafter must own, by exact
+     * item name, for example "Herbalism Kit". Owning it is what
+     * makes the recipe visible; the tool itself is never consumed.
+     * - outputCatalogItemId is the catalog item one craft yields, for
+     * example the Healing Potion entry. The output must already
+     * exist in the catalog, so a crafted item arrives with its
+     * category, tags, price, and everything else already attached.
+     * - outputQuantity is how many of that item one craft makes,
+     * usually 1. @Min(1) means it must be at least 1.
+     * - goldCost is the gold pieces one craft costs, or null for
+     * "free". Some recipes are free to make; the rest charge per
+     * craft. @Min(0) means a negative cost is rejected.
+     * - ingredients is the list of what one craft consumes, each an
+     * item name plus a count, for example [{"name": "Mandrake Root",
+     * "quantity": 2}]. @NotNull means the list must be supplied, and
+     * the service rejects an empty list and any count below 1.
+     * Example body:
+     * {"name": "Brew Healing Potion", "toolName": "Herbalism Kit",
+     * "outputCatalogItemId": 38, "outputQuantity": 1, "goldCost": null,
+     * "ingredients": [{"name": "Mandrake Root", "quantity": 2}]}
+     */
+    public record CreateRecipeRequest(@NotBlank String name, @NotBlank String toolName,
+            @NotNull Long outputCatalogItemId,
+            @Min(1) int outputQuantity,
+            @Min(0) Integer goldCost,
+            @NotNull List<RecipeIngredientRequest> ingredients) {
+    }
+
+    /*
+     * RecipeIngredientRequest: one ingredient inside a create-recipe
+     * body. Two fields: name, the ingredient by exact item name (for
+     * example "Mandrake Root"), and quantity, how many of it ONE
+     * craft consumes. @Min(1) means a count below 1 is rejected.
+     */
+    public record RecipeIngredientRequest(@NotBlank String name, @Min(1) int quantity) {
+    }
 }

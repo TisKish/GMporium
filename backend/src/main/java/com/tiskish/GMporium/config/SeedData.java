@@ -16,6 +16,10 @@ import com.tiskish.GMporium.repository.AppUserRepository;
 import com.tiskish.GMporium.repository.CatalogItemRepository;
 import com.tiskish.GMporium.repository.CharacterRepository;
 import com.tiskish.GMporium.repository.TagRepository;
+import com.tiskish.GMporium.model.Recipe;
+import com.tiskish.GMporium.model.RecipeIngredient;
+import com.tiskish.GMporium.repository.RecipeRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.boot.CommandLineRunner;
 
 import java.math.BigDecimal;
@@ -89,6 +93,7 @@ public class SeedData implements CommandLineRunner {
         private final TagRepository tags;
         private final CatalogItemRepository catalog;
         private final PasswordEncoder passwords;
+        private final RecipeRepository recipes;
 
         /*
          * THE CONSTRUCTOR
@@ -154,6 +159,7 @@ public class SeedData implements CommandLineRunner {
                  * the characters already exist, and never duplicates itself.
                  */
                 seedCatalog();
+                seedRecipes();
 
                 if (characters.count() > 0) {
                         return; // characters already seeded, do nothing
@@ -593,6 +599,56 @@ public class SeedData implements CommandLineRunner {
                 addCatalogItem("Diamond Dust", ItemCategory.COMPONENT, ItemSubcategory.NONE, 0, Rarity.UNCOMMON,
                                 "A pouch of diamond dust, worth 100 gold. Spells eat it.", new BigDecimal("100"),
                                 List.of("component", "spell"));
+        }
+
+        /*
+         * SEED THE RECIPES (ONLY WHEN THE TABLE IS EMPTY)
+         * ---------------------------------------------
+         * Two example recipes, both needing a Herbalism Kit: a free
+         * healing potion from 2 Mandrake Root, and an antitoxin from
+         * 1 Mandrake Root for 25 gold. They run on first boot even when
+         * the characters already exist, because they check their own
+         * table, so your current database gets them on the next start.
+         * Jelly already owns a Herbalism Kit in the seed data, so she
+         * sees both as soon as the backend starts with V7.
+         */
+        private void seedRecipes() {
+                if (recipes.count() > 0) {
+                        return; // recipes already seeded, do nothing
+                }
+                addRecipe("Brew Healing Potion", "Herbalism Kit", "Healing Potion", 1, null,
+                                List.of(new RecipeIngredient("Mandrake Root", 2)));
+                addRecipe("Brew Antitoxin", "Herbalism Kit", "Antitoxin", 1, 25,
+                                List.of(new RecipeIngredient("Mandrake Root", 1)));
+        }
+
+        /*
+         * HELPER: addRecipe()
+         * -------------------
+         * Save one recipe. The arguments, in order, are: the recipe name,
+         * the tool it needs, the catalog item it yields (by name), how
+         * many one craft makes, the gold cost (or null for free), and the
+         * ingredient list. The output is looked up in the catalog by its
+         * exact name, so it must already exist there.
+         */
+        private void addRecipe(String name, String toolName, String outputName,
+                        int outputQuantity, Integer goldCost,
+                        List<RecipeIngredient> ingredients) {
+                CatalogItem output = catalog.findByNameContainingIgnoreCaseOrderByNameAsc(
+                                outputName, PageRequest.of(0, 1)).stream()
+                                .filter(e -> e.getName().equals(outputName)).findFirst()
+                                .orElseThrow(() -> new IllegalStateException("catalog item not found: " + outputName));
+                Recipe recipe = new Recipe();
+                recipe.setName(name);
+                recipe.setToolName(toolName);
+                recipe.setOutput(output);
+                recipe.setOutputQuantity(outputQuantity);
+                recipe.setGoldCost(goldCost);
+                for (RecipeIngredient ing : ingredients) {
+                        ing.setRecipe(recipe);
+                        recipe.getIngredients().add(ing);
+                }
+                recipes.save(recipe);
         }
 
         /*

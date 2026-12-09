@@ -14,6 +14,11 @@ import com.tiskish.GMporium.repository.CharacterRepository;
 import com.tiskish.GMporium.repository.ItemRepository;
 import com.tiskish.GMporium.repository.ResourceRepository;
 import com.tiskish.GMporium.repository.TagRepository;
+import com.tiskish.GMporium.model.Recipe;
+import com.tiskish.GMporium.model.RecipeIngredient;
+import com.tiskish.GMporium.repository.RecipeRepository;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import org.springframework.http.HttpStatus;
@@ -90,6 +95,7 @@ public class CharacterService {
     private final ItemRepository items;
     private final TagRepository tags;
     private final CatalogItemRepository catalog;
+    private final RecipeRepository recipes;
 
     /*
      * THE CONSTRUCTOR
@@ -102,12 +108,13 @@ public class CharacterService {
             ResourceRepository resources,
             ItemRepository items,
             TagRepository tags,
-            CatalogItemRepository catalog) {
+            CatalogItemRepository catalog, RecipeRepository recipes) {
         this.characters = characters;
         this.resources = resources;
         this.items = items;
         this.tags = tags;
         this.catalog = catalog;
+        this.recipes = recipes;
     }
 
     /*
@@ -1005,6 +1012,230 @@ public class CharacterService {
         PlayerCharacter c = item.getCharacter();
         c.getItems().remove(item);
         items.delete(item);
+        return c;
+    }
+
+    /*
+     * ================================================================
+     * CRAFTING: THE SHARED RECIPE BOOK
+     * ================================================================
+     * Recipes live in one shared book: every player sees the same
+     * recipes, but only the ones whose tool they own. A recipe names
+     * its tool ("Herbalism Kit"), its ingredients by exact item name
+     * ("Mandrake Root" x2), an optional gold cost, and the catalog
+     * item one craft yields. Crafting is instant: one call checks
+     * everything, consumes the ingredients and gold, and adds the
+     * finished item, all in one transaction, so a failed craft never
+     * eats half your ingredients.
+     * ================================================================
+     */
+
+    /*
+     * listRecipesForCharacter()
+     * -------------------------
+     * The recipes this character may see: only the ones whose tool is
+     * in their inventory right now. Owning the tool is the whole
+     * visibility rule: a recipe for a tool you do not own never
+     * leaves the backend, so it cannot leak into the app. The list is
+     * sorted by tool, then by recipe name, so the crafting screen can
+     * group it into one section per tool.
+     */
+    public List<Recipe> listRecipesForCharacter(Long characterId) {
+        PlayerCharacter c = findById(characterId); // loads the character and checks access
+        return recipes.findAll().stream()
+                .filter(r -> hasTool(c, r.getToolName()))
+                .sorted(Comparator.comparing(Recipe::getToolName).thenComparing(Recipe::getName))
+                .toList();
+    }
+
+    /*
+     * HELPER: hasTool()
+     * -----------------
+     * True when the character owns at least one of the named item
+     * (quantity 1 or more). Used for recipe visibility above and for
+     * the craft check below. The tool does not need to be equipped:
+     * tools fit no paper-doll slot, so "in the inventory" is the
+     * whole test. The name must match exactly, including capitals.
+     */
+    private boolean hasTool(PlayerCharacter c, String toolName) {
+        return c.getItems().stream()
+                .anyMatch(i -> toolName.equals(i.getName()) && i.getQuantity() > 0);
+    }
+
+    /*
+     * HELPER: countOwned()
+     * --------------------
+     * How many of the named item the character owns, added up across
+     * every stack with that exact name. Used by craftRecipe() below
+     * to check each ingredient ("do I have 2 Mandrake Root?") and by
+     * nothing else: the frontend works the same sum out for display.
+     */
+    private int countOwned(PlayerCharacter c, String itemName) {
+        return c.getItems().stream()
+                .filter(i -> itemName.equals(i.getName()))
+                .mapToInt(InventoryItem::getQuantity)
+                .sum();
+    }
+
+    /*
+     * craftRecipe()
+     * -------------
+     * Craft a recipe a number of times. Steps, all in one transaction
+     * (so a failure anywhere undoes everything: no half-eaten
+     * ingredients, no gold paid for nothing):
+     * 1. Load the character and check ownership with requireAccess(),
+     * load the recipe, and reject a craft count below 1.
+     * 2. Check the tool is still owned: the recipe was visible when
+     * the list was fetched, but the tool may have been dropped
+     * since.
+     * 3. Check every ingredient: the character must own (count per
+     * craft x number of crafts) of each named item. Check the
+     * gold too: (gold cost per craft x crafts) must be affordable.
+     * A free recipe (null gold cost) costs nothing.
+     * 4. Consume: walk the matching stacks and take what is needed,
+     * emptying stacks as they run out. A stack that hits zero is
+     * removed entirely, the same as using the last potion.
+     * 5. Pay the gold, then add the finished items with
+     * addFromCatalog(): the recipe's output is a catalog item, so
+     * the copy arrives with its category, tags, price, and
+     * everything else already attached.
+     * 6. Return the updated character.
+     */
+    @Transactional
+    public PlayerCharacter craftRecipe(Long characterId, Long recipeId, int crafts) {
+        if (crafts < 1) {
+            throw new IllegalArgumentException("craft count must be at least 1");
+        }
+        PlayerCharacter c = findById(characterId); // loads the character and checks access
+        Recipe recipe = recipes.findById(recipeId)
+                .orElseThrow(() -> new IllegalArgumentException("No recipe with id " + recipeId));
+        if (!hasTool(c, recipe.getToolName())) {
+            throw new IllegalArgumentException("You need a " + recipe.getToolName() + " to craft this");
+        }
+        // Check FIRST, consume SECOND: every ingredient and the gold
+        // are verified before anything is taken, so a failed craft
+        // leaves the inventory exactly as it was.
+        for (RecipeIngredient ing : recipe.getIngredients()) {
+            int needed = ing.getQuantity() * crafts;
+            int owned = countOwned(c, ing.getItemName());
+            if (owned < needed) {
+                throw new IllegalArgumentException(
+                        "Not enough " + ing.getItemName() + ": need " + needed + ", have " + owned);
+            }
+        }
+        int costPerCraft = recipe.getGoldCost() == null ? 0 : recipe.getGoldCost();
+        int totalCost = costPerCraft * crafts;
+        if (c.getGold() < totalCost) {
+            throw new IllegalArgumentException(
+                    "Not enough gold: need " + totalCost + " gp, have " + c.getGold() + " gp");
+        }
+        // Consume the ingredients, stack by stack. A stack gives what
+        // it has, up to what is still needed; a stack that hits zero
+        // is collected for removal below.
+        List<InventoryItem> emptied = new ArrayList<>();
+        for (RecipeIngredient ing : recipe.getIngredients()) {
+            int needed = ing.getQuantity() * crafts;
+            for (InventoryItem stack : c.getItems()) {
+                if (needed <= 0) {
+                    break;
+                }
+                if (!ing.getItemName().equals(stack.getName())) {
+                    continue;
+                }
+                int take = Math.min(needed, stack.getQuantity());
+                stack.setQuantity(stack.getQuantity() - take);
+                needed -= take;
+                if (stack.getQuantity() <= 0) {
+                    emptied.add(stack);
+                }
+            }
+        }
+        for (InventoryItem stack : emptied) {
+            c.getItems().remove(stack);
+            items.delete(stack);
+        }
+        c.setGold(c.getGold() - totalCost);
+        addFromCatalog(characterId, recipe.getOutput().getId(),
+                recipe.getOutputQuantity() * crafts);
+        return c;
+    }
+
+    /*
+     * createRecipe()
+     * --------------
+     * Add a recipe to the shared book. This is the DM-only "early
+     * version" of putting recipes in: the DM fills in the form on the
+     * crafting screen, and the recipe is there for every player who
+     * owns the tool. The DM check is on the controller
+     * (@PreAuthorize), not here, the same as character creation.
+     * Validation: the name and tool must not be blank, the name must
+     * not already exist, the output must be a real catalog item, the
+     * output count must be at least 1, the gold cost (when given)
+     * must not be negative, and there must be at least one ingredient
+     * with a count of at least 1 each. Returns the saved recipe.
+     */
+    @Transactional
+    public Recipe createRecipe(String name, String toolName, Long outputCatalogItemId,
+            int outputQuantity, Integer goldCost,
+            List<RecipeIngredient> ingredients) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("recipe name must not be blank");
+        }
+        if (toolName == null || toolName.isBlank()) {
+            throw new IllegalArgumentException("recipe tool must not be blank");
+        }
+        if (recipes.findByName(name.trim()).isPresent()) {
+            throw new IllegalArgumentException("A recipe called \"" + name.trim() + "\" already exists");
+        }
+        CatalogItem output = catalog.findById(outputCatalogItemId)
+                .orElseThrow(() -> new IllegalArgumentException("No catalog item with id " + outputCatalogItemId));
+        if (outputQuantity < 1) {
+            throw new IllegalArgumentException("output quantity must be at least 1");
+        }
+        if (goldCost != null && goldCost < 0) {
+            throw new IllegalArgumentException("gold cost cannot be negative");
+        }
+        if (ingredients == null || ingredients.isEmpty()) {
+            throw new IllegalArgumentException("a recipe needs at least one ingredient");
+        }
+        for (RecipeIngredient ing : ingredients) {
+            if (ing.getItemName() == null || ing.getItemName().isBlank()) {
+                throw new IllegalArgumentException("ingredient name must not be blank");
+            }
+            if (ing.getQuantity() < 1) {
+                throw new IllegalArgumentException("ingredient quantity must be at least 1");
+            }
+        }
+        Recipe recipe = new Recipe();
+        recipe.setName(name.trim());
+        recipe.setToolName(toolName.trim());
+        recipe.setOutput(output);
+        recipe.setOutputQuantity(outputQuantity);
+        recipe.setGoldCost(goldCost);
+        for (RecipeIngredient ing : ingredients) {
+            ing.setItemName(ing.getItemName().trim());
+            ing.setRecipe(recipe); // the back-reference: this ingredient belongs to this recipe
+            recipe.getIngredients().add(ing);
+        }
+        return recipes.save(recipe);
+    }
+
+    /*
+     * setGold()
+     * ---------
+     * Set how much gold a character carries (loot, shopping, and
+     * crafting all land here). The count must not be negative: a
+     * character cannot carry less than zero gold. Ownership is
+     * checked by findById(), the same as every other character
+     * change. Returns the updated character.
+     */
+    @Transactional
+    public PlayerCharacter setGold(Long characterId, int gold) {
+        if (gold < 0) {
+            throw new IllegalArgumentException("gold cannot be negative");
+        }
+        PlayerCharacter c = findById(characterId); // loads the character and checks access
+        c.setGold(gold);
         return c;
     }
 

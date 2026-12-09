@@ -40,6 +40,17 @@ public class PlayerCharacter {
     private int currentHp;
 
     /*
+     * GOLD: GOLD PIECES THE CHARACTER CARRIES
+     * --------------------------------------
+     * Whole gold pieces only (no silver or copper tracking). New
+     * characters start at 0. A craft with a gold cost deducts from
+     * here, and the app refuses a craft the character cannot afford.
+     * The DM or the player sets it from the crafting screen (see
+     * CharacterService.setGold()): loot and shopping both land here.
+     */
+    private int gold = 0;
+
+    /*
      * ACTIVE WEAPON SET: 1 OR 2
      * -------------------------
      * Which of the character's two weapon sets the paper doll is
@@ -135,6 +146,14 @@ public class PlayerCharacter {
 
     public void setCurrentHp(int currentHp) {
         this.currentHp = currentHp;
+    }
+
+    public int getGold() {
+        return gold;
+    }
+
+    public void setGold(int gold) {
+        this.gold = gold;
     }
 
     public int getActiveWeaponSet() {

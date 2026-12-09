@@ -1,0 +1,276 @@
+/* Party Sheets — dark-table styling on top of Ionic.
+   Ionic owns the components (buttons, inputs, cards, modals); this file
+   keeps the app's own pieces: the character sheet, the paper doll, the
+   rarity colors, and the small-screen tweaks. */
+
+:root {
+  --bg: #14111b;
+  --panel: #1e1a28;
+  --border: #352d47;
+  --text: #e8e2f4;
+  --muted: #9a8fb5;
+  --accent: #b48cf2;
+  --danger: #e56b6b;
+  --heal: #6fce8b;
+
+  /* Ionic theme: primary is the app's accent purple, so Ionic components
+     (segments, progress bars, buttons) match the custom UI. */
+  --ion-color-primary: #b48cf2;
+  --ion-color-primary-rgb: 180, 140, 242;
+  --ion-color-primary-contrast: #14111b;
+  --ion-color-primary-contrast-rgb: 20, 17, 27;
+  --ion-color-primary-shade: #9e7bd5;
+  --ion-color-primary-tint: #bc98f3;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.app { max-width: 720px; margin: 0 auto; padding: 1rem; }
+
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+
+button:hover { border-color: var(--accent); }
+button.active { background: var(--accent); color: #14111b; border-color: var(--accent); }
+
+.login {
+  max-width: 380px;
+  margin: 15vh auto;
+  text-align: center;
+  padding: 2rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem;
+  font-size: 1rem;
+}
+
+.sheet section {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.sheet h2 { margin: 0; }
+.sheet h3 { margin: 0 0 0.6rem 0; color: var(--accent); font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.subtitle { color: var(--muted); margin: 0.25rem 0 0 0; }
+
+.row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+
+/* The HP amount field stays narrow next to the Damage/Heal buttons. */
+ion-input.amountinput { flex: 0 0 7rem; }
+
+.resource { justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dashed var(--border); }
+.resource:last-child { border-bottom: none; }
+
+.abilities { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; }
+
+.ability {
+  text-align: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.25rem;
+}
+
+.alabel { display: block; font-size: 0.7rem; color: var(--muted); }
+.ascore { display: block; font-size: 1.3rem; font-weight: bold; }
+.amod { display: block; font-size: 0.8rem; color: var(--accent); }
+
+/* Tag chips on the item detail sheet: small rounded labels, one per tag.
+   A soft filled background (the accent at low opacity) instead of a bare
+   outline, so they read as tidy labels on the dark background. nowrap
+   stops a long tag from breaking across two lines mid-word. */
+.tagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0.5rem 0; }
+.tagchip {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid rgba(var(--ion-color-primary-rgb), 0.4);
+  border-radius: 999px;
+  background: rgba(var(--ion-color-primary-rgb), 0.14);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+/* The quantity stepper on an item detail sheet: [-] [number] [+].
+   The number box is narrow and centered, so the row stays compact. */
+.qtyrow { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+.qtyrow ion-input { width: 4rem; text-align: center; }
+
+/* The charges row on an item detail sheet: the "3 / 7 charges left"
+   count on the left, the Use charge and Refill buttons beside it.
+   It shares the .row flex layout, with the count taking the space
+   that is left over. The same class lines up the Charges card's
+   header too: there the title takes the leftover space, so the
+   collapse chevron sits at the right edge. */
+.chargerow { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.75rem 0; }
+.chargerow p { margin: 0; flex: 1 1 auto; }
+.chargecard .chargerow ion-card-title { flex: 1 1 auto; }
+
+/* The charges summary card at the top of the category grid: the same
+   card styling as the tiles, with its list of charged items inside.
+   IonList/IonItem supply the rows, so this only sets the spacing. */
+.chargecard { margin: 0 0 0.75rem 0; }
+.chargecard ion-list { padding: 0; }
+
+/* --- Crafting (recipe book) --- */
+
+/* The gold card at the top of the crafting screen, and the recipe
+   cards below it: the same card styling as the tiles, with their
+   lists and buttons inside. IonList/IonItem supply the rows, so
+   these only set the spacing. */
+.goldcard { margin: 0 0 0.75rem 0; }
+.recipecard { margin: 0 0 0.75rem 0; }
+.recipecard ion-list { padding: 0; }
+
+/* The tool heading above each group of recipes ("Herbalism Kit"). */
+.toolheading { margin: 1rem 0 0.5rem; }
+
+/* The gold row inside the gold card: the input takes the space, the
+   Set button sits at its right, and both sit at the bottom of the
+   row so the button lines up with the typed number. */
+.goldrow { display: flex; gap: 0.5rem; align-items: end; padding: 0 1rem 1rem; }
+.goldrow ion-input { flex: 1 1 auto; }
+
+/* The quantity stepper row inside a recipe card: minus, the count,
+   plus, and the Craft button in one line. The count is centered in a
+   fixed slot so the buttons do not jump when the number grows. */
+.recipecard .qtyrow { padding: 0 1rem; }
+.qtyvalue { min-width: 2rem; text-align: center; font-weight: 600; }
+
+/* The "you can craft up to 3" hint under the stepper. */
+.qtyhint { padding: 0 1rem 1rem; margin: 0; }
+
+.error { color: var(--danger); }
+.muted { color: var(--muted); }
+.small { font-size: 0.8rem; }
+
+/* --- Inventory (Ionic cards; the grid itself is IonGrid) --- */
+
+.invcard { cursor: pointer; margin: 0; }
+.invcard.selected { border: 2px solid var(--ion-color-primary); }
+
+/* --- Landing screen and category grid (inventory-only app) --- */
+
+/* Big tappable cards: the Inventory option on the landing screen, and
+   each character on the DM's picker. The whole card is the button. */
+.landingcard { cursor: pointer; margin: 0 0 0.75rem 0; }
+.landingcard:hover { border-color: var(--accent); }
+
+/* One tile per item category on the grid. Same idea: the whole card
+   is the button, and a hover border shows it is tappable. The tile
+   contents are centered, so the icon sits neatly above the name. */
+.catcard { cursor: pointer; margin: 0; text-align: center; }
+.catcard:hover { border-color: var(--accent); }
+
+/* The category icon on each tile. Big enough to read at a glance, in
+   the accent color so it stands out from the text. To make the icons
+   bigger or smaller, change the font-size here; to recolor them, change
+   the color (any CSS color works, or var(--accent) for the theme color). */
+.catcard .caticon { font-size: 2.25rem; color: var(--accent); margin-bottom: 0.25rem; }
+
+/* --- Equipment paper doll (bespoke layout; Ionic has no doll) --- */
+
+.doll {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  grid-template-areas:
+    "head portrait neck"
+    "shoulders portrait mainhand"
+    "chest portrait offhand"
+    "hands portrait ring1"
+    "waist portrait ring2"
+    "legs portrait clothes"
+    "feet portrait .";
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.dollslot {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem;
+  min-height: 3.4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  cursor: default;
+}
+.dollslot.filled { cursor: pointer; }
+.dollslot.filled:hover { border-color: var(--accent); }
+.dollslot.empty { border-style: dashed; }
+/* A blocked doll slot (the off hand while a two-handed weapon is
+   held): greyed out and not clickable, so it reads as unavailable
+   rather than empty. */
+.dollslot.blocked { border-style: dashed; opacity: 0.55; cursor: default; }
+
+.slotlabel { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.slotitem { font-weight: bold; font-size: 0.9rem; }
+.slotempty { color: var(--muted); font-size: 0.85rem; font-style: italic; }
+
+.portrait {
+  grid-area: portrait;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.portrait span {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: #2a2340;
+  border: 2px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: bold;
+  color: var(--accent);
+}
+.portrait small { color: var(--muted); }
+
+/* Diablo rarity colors (item names). */
+.rarity-common { color: var(--text); }
+.rarity-uncommon { color: #6fce8b; }
+.rarity-rare { color: #6b9fe5; }
+.rarity-very_rare { color: #b48cf2; }
+.rarity-legendary { color: #e59a4b; }
+
+/* --- Small screens: the doll and the ability row get room to breathe. --- */
+@media (max-width: 480px) {
+  .doll { gap: 0.35rem; }
+  .dollslot { min-height: 2.8rem; padding: 0.35rem; }
+  .slotitem { font-size: 0.8rem; }
+  .portrait span { width: 3.2rem; height: 3.2rem; font-size: 1.5rem; }
+  .abilities { grid-template-columns: repeat(3, 1fr); }
+}
