@@ -69,9 +69,7 @@ public class Recipe {
     @JsonManagedReference
     private List<RecipeIngredient> ingredients = new ArrayList<>();
 
-    // JPA needs a no-argument constructor. It is protected so only JPA
-    // uses it; the rest of the code uses the setters.
-    protected Recipe() {
+    public Recipe() {
     }
 
     /*
