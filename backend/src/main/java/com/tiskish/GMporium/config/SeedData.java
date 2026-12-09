@@ -103,12 +103,13 @@ public class SeedData implements CommandLineRunner {
          */
         public SeedData(CharacterRepository characters, AppUserRepository users,
                         TagRepository tags, CatalogItemRepository catalog,
-                        PasswordEncoder passwords) {
+                        PasswordEncoder passwords, RecipeRepository recipes) {
                 this.characters = characters;
                 this.users = users;
                 this.tags = tags;
                 this.catalog = catalog;
                 this.passwords = passwords;
+                this.recipes = recipes;
         }
 
         /*
