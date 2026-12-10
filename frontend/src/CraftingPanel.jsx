@@ -22,6 +22,7 @@ import {
   artisanTools,
   canCraft,
   countOwned,
+  formatText,
   maxCraftable,
 } from "./inventory";
 
@@ -276,11 +277,12 @@ export default function CraftingPanel({ character, isDm, onChange }) {
    * ONE RECIPE CARD
    * ---------------
    * A plain function (not a separate component) that renders one
-   * recipe. The card starts collapsed: only its name, what it yields,
-   * and a chevron show. Tapping the header expands it, revealing the
-   * ingredient rows with have versus need for the chosen batch (short
-   * rows in red), the quantity stepper, and the Craft button. It is
-   * used by the list view below, once per recipe of the selected tool.
+   * recipe. The card starts collapsed: only its name, the output's
+   * effect, and a chevron show. Tapping the header expands it,
+   * revealing the ingredient rows with have versus need for the
+   * chosen batch (short rows in red), the quantity stepper, and the
+   * Craft button. It is used by the list view below, once per recipe
+   * of the selected tool.
    */
   function renderRecipeCard(recipe) {
     // The chosen count for this recipe (1 when untouched), the most
@@ -290,6 +292,14 @@ export default function CraftingPanel({ character, isDm, onChange }) {
     const max = maxCraftable(recipe, character);
     const affordable = canCraft(recipe, character, qty);
     const isOpen = !!expanded[recipe.id];
+    // The output item's effect text, shown in the header instead of
+    // the "Yields N x name" line. When the output has no effect text
+    // written yet, the yields line is the fallback, so the card
+    // still says what the recipe makes.
+    const effect =
+      recipe.output && recipe.output.effectText
+        ? recipe.output.effectText.trim()
+        : "";
     return (
       <IonCard key={recipe.id} className="recipecard">
         {/*
@@ -309,7 +319,9 @@ export default function CraftingPanel({ character, isDm, onChange }) {
             <IonIcon icon={isOpen ? chevronUp : chevronDown} />
           </div>
           <IonCardSubtitle>
-            Yields {recipe.outputQuantity} x {recipe.output.name}
+            {effect
+              ? formatText(effect)
+              : `Yields ${recipe.outputQuantity} x ${recipe.output.name}`}
           </IonCardSubtitle>
         </IonCardHeader>
         {isOpen && (

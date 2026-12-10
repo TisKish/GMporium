@@ -151,6 +151,13 @@ ion-input.amountinput { flex: 0 0 7rem; }
 .reciperow { display: flex; gap: 0.5rem; align-items: center; }
 .reciperow ion-card-title { flex: 1 1 auto; }
 
+/* The effect text in a recipe card's header is rendered with the
+   same lite formatting as item details (paragraphs, bold, italic),
+   so its paragraphs sit tight against each other instead of taking
+   the browser's default paragraph spacing. */
+.recipecard ion-card-subtitle p { margin: 0 0 0.25rem; }
+.recipecard ion-card-subtitle p:last-child { margin-bottom: 0; }
+
 /* The tool heading above a tool's recipes ("Herbalism Kit"). */
 .toolheading { margin: 1rem 0 0.5rem; }
 
