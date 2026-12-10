@@ -108,7 +108,7 @@ export const CATEGORY_LABELS = {
   FOOD: "Food",
   GEAR: "Gear",
   TOOL: "Tools",
-  KEY: "Key Items",
+  KEY: "Keys",
   TREASURE: "Treasure",
   INGREDIENT: "Ingredients",
   COMPONENT: "Components",
@@ -393,15 +393,13 @@ export function countOwned(character, itemName) {
  * maxCraftable(recipe, character): HOW MANY TIMES YOU CAN CRAFT THIS
  * --------------------------------------------------------------------
  * The most copies of a recipe you can afford right now. The limit is
- * the smallest of:
- *   - for each ingredient: owned divided by needed per craft,
- *     rounded down (3 roots / 2 per potion = 1 potion);
- *   - when the recipe costs gold: your gold divided by the cost per
- *     craft, rounded down. A free recipe (no gold cost) skips this.
- * Zero when any ingredient is missing or the gold is short. The
- * crafting screen uses this for the quantity stepper's top end and
- * for the "you can craft x3" hint, and the backend checks the same
- * thing again before it takes anything.
+ * the smallest, over all ingredients, of owned divided by needed per
+ * craft, rounded down (3 roots / 2 per potion = 1 potion). Zero when
+ * any ingredient is missing. The crafting screen uses this for the
+ * quantity stepper's top end and for the "you can craft x3" hint,
+ * and the backend checks the same thing again before it takes
+ * anything. Gold is not part of this: the table handles gold in
+ * person, so crafting only ever costs ingredients.
  */
 export function maxCraftable(recipe, character) {
   if (!recipe || !recipe.ingredients || recipe.ingredients.length === 0) return 0;
@@ -409,10 +407,6 @@ export function maxCraftable(recipe, character) {
   for (const ing of recipe.ingredients) {
     const owned = countOwned(character, ing.itemName);
     max = Math.min(max, Math.floor(owned / ing.quantity));
-  }
-  if (recipe.goldCost !== null && recipe.goldCost !== undefined && recipe.goldCost > 0) {
-    const gold = character ? character.gold || 0 : 0;
-    max = Math.min(max, Math.floor(gold / recipe.goldCost));
   }
   return max === Infinity ? 0 : max;
 }

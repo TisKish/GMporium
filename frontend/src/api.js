@@ -189,10 +189,10 @@ export const api = {
     request(`/api/characters/${characterId}/recipes`),
 
   // Run a recipe a number of times (for example 3, to brew 3 potions
-  // at once). The backend checks the tool, every ingredient, and the
-  // gold for the whole batch before it takes anything. Returns the
-  // updated character, with the ingredients spent and the finished
-  // items in the inventory.
+  // at once). The backend checks the tool and every ingredient for
+  // the whole batch before it takes anything. Returns the updated
+  // character, with the ingredients spent and the finished items in
+  // the inventory.
   craftRecipe: (characterId, recipeId, quantity) =>
     request(`/api/characters/${characterId}/recipes/${recipeId}/craft`, {
       method: "POST",
@@ -201,19 +201,11 @@ export const api = {
 
   // Add a recipe to the shared recipe book (DM only). The body holds
   // the name, the tool (by exact item name), the catalog item one
-  // craft yields, the output count, the optional gold cost, and the
-  // ingredient list. Returns the saved recipe.
+  // craft yields, the output count, and the ingredient list. Returns
+  // the saved recipe.
   createRecipe: (recipe) =>
     request(`/api/recipes`, {
       method: "POST",
       body: JSON.stringify(recipe),
-    }),
-
-  // Set how much gold a character carries (for example after the
-  // party splits loot). Returns the updated character.
-  setGold: (characterId, gold) =>
-    request(`/api/characters/${characterId}/gold`, {
-      method: "POST",
-      body: JSON.stringify({ gold }),
     }),
 };

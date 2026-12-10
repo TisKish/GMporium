@@ -1125,10 +1125,6 @@ public class CharacterService {
         }
         int costPerCraft = recipe.getGoldCost() == null ? 0 : recipe.getGoldCost();
         int totalCost = costPerCraft * crafts;
-        if (c.getGold() < totalCost) {
-            throw new IllegalArgumentException(
-                    "Not enough gold: need " + totalCost + " gp, have " + c.getGold() + " gp");
-        }
         // Consume the ingredients, stack by stack. A stack gives what
         // it has, up to what is still needed; a stack that hits zero
         // is collected for removal below.
@@ -1154,7 +1150,6 @@ public class CharacterService {
             c.getItems().remove(stack);
             items.delete(stack);
         }
-        c.setGold(c.getGold() - totalCost);
         addFromCatalog(characterId, recipe.getOutput().getId(),
                 recipe.getOutputQuantity() * crafts);
         return c;
@@ -1176,7 +1171,7 @@ public class CharacterService {
      */
     @Transactional
     public Recipe createRecipe(String name, String toolName, Long outputCatalogItemId,
-            int outputQuantity, Integer goldCost,
+            int outputQuantity,
             List<RecipeIngredient> ingredients) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("recipe name must not be blank");
@@ -1191,9 +1186,6 @@ public class CharacterService {
                 .orElseThrow(() -> new IllegalArgumentException("No catalog item with id " + outputCatalogItemId));
         if (outputQuantity < 1) {
             throw new IllegalArgumentException("output quantity must be at least 1");
-        }
-        if (goldCost != null && goldCost < 0) {
-            throw new IllegalArgumentException("gold cost cannot be negative");
         }
         if (ingredients == null || ingredients.isEmpty()) {
             throw new IllegalArgumentException("a recipe needs at least one ingredient");
@@ -1211,32 +1203,12 @@ public class CharacterService {
         recipe.setToolName(toolName.trim());
         recipe.setOutput(output);
         recipe.setOutputQuantity(outputQuantity);
-        recipe.setGoldCost(goldCost);
         for (RecipeIngredient ing : ingredients) {
             ing.setItemName(ing.getItemName().trim());
             ing.setRecipe(recipe); // the back-reference: this ingredient belongs to this recipe
             recipe.getIngredients().add(ing);
         }
         return recipes.save(recipe);
-    }
-
-    /*
-     * setGold()
-     * ---------
-     * Set how much gold a character carries (loot, shopping, and
-     * crafting all land here). The count must not be negative: a
-     * character cannot carry less than zero gold. Ownership is
-     * checked by findById(), the same as every other character
-     * change. Returns the updated character.
-     */
-    @Transactional
-    public PlayerCharacter setGold(Long characterId, int gold) {
-        if (gold < 0) {
-            throw new IllegalArgumentException("gold cannot be negative");
-        }
-        PlayerCharacter c = findById(characterId); // loads the character and checks access
-        c.setGold(gold);
-        return c;
     }
 
     /*

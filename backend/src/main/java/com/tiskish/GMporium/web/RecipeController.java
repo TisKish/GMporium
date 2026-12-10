@@ -15,7 +15,7 @@ import java.util.List;
  * --------------------------------------
  * This is a "controller". Think of it as the front desk of the backend
  * for crafting: it receives a web request ("show me the recipes I can
- * use", "brew 3 Potion of Healings", "add a new recipe"), passes it to
+ * use", "brew 3 healing potions", "add a new recipe"), passes it to
  * CharacterService (the brains, in service/CharacterService.java),
  * and sends the answer back.
  *
@@ -28,8 +28,8 @@ import java.util.List;
  * The rule "a player only sees recipes for tools they own" is
  * enforced in CharacterService, not here: the list endpoint below
  * asks the service for that character's visible recipes, and the
- * craft endpoint re-checks the tool, ingredients, and gold before
- * taking anything. The one rule that DOES live here is the DM-only
+ * craft endpoint re-checks the tool and ingredients before taking
+ * anything. The one rule that DOES live here is the DM-only
  * rule on adding recipes: @PreAuthorize("hasRole('DM')") on
  * createRecipe() below, so only the DM can write to the book.
  * Players may only read it and craft from it.
@@ -77,17 +77,17 @@ public class RecipeController {
      * ------------------------------------------------------------------
      * Run a recipe a number of times (the body holds the count, for
      * example {"quantity": 3} to brew 3 potions at once). The service
-     * checks the tool, every ingredient, and the gold for the whole
-     * batch before it takes anything, so a failed craft leaves the
-     * inventory untouched. On success it consumes the ingredients
-     * and gold, adds the finished items, and returns the updated
-     * character. Same ownership check as every other character
-     * change, inside the service.
+     * checks the tool and every ingredient for the whole batch before
+     * it takes anything, so a failed craft leaves the inventory
+     * untouched. On success it consumes the ingredients, adds the
+     * finished items, and returns the updated character. Same
+     * ownership check as every other character change, inside the
+     * service.
      */
     @PostMapping("/characters/{id}/recipes/{recipeId}/craft")
     public PlayerCharacter craftRecipe(@PathVariable("id") Long id,
-            @PathVariable("recipeId") Long recipeId,
-            @Valid @RequestBody Requests.CraftRecipeRequest body) {
+                                       @PathVariable("recipeId") Long recipeId,
+                                       @Valid @RequestBody Requests.CraftRecipeRequest body) {
         return service.craftRecipe(id, recipeId, body.quantity());
     }
 
@@ -100,9 +100,9 @@ public class RecipeController {
      * owns the tool. @PreAuthorize("hasRole('DM')") means Spring
      * checks the role before this method runs: a player calling this
      * address gets a 403. The body holds the name, tool, output
-     * catalog item, output count, optional gold cost, and the
-     * ingredient list (see Requests.CreateRecipeRequest). Returns the
-     * saved recipe, with HTTP 201 (Created).
+     * catalog item, output count, and the ingredient list (see
+     * Requests.CreateRecipeRequest). Returns the saved recipe, with
+     * HTTP 201 (Created).
      */
     @PostMapping("/recipes")
     @PreAuthorize("hasRole('DM')")
@@ -117,6 +117,6 @@ public class RecipeController {
                 .toList();
         return service.createRecipe(body.name(), body.toolName(),
                 body.outputCatalogItemId(), body.outputQuantity(),
-                body.goldCost(), ingredients);
+                ingredients);
     }
 }

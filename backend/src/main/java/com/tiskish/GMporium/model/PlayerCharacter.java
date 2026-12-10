@@ -40,17 +40,6 @@ public class PlayerCharacter {
     private int currentHp;
 
     /*
-     * GOLD: GOLD PIECES THE CHARACTER CARRIES
-     * --------------------------------------
-     * Whole gold pieces only (no silver or copper tracking). New
-     * characters start at 0. A craft with a gold cost deducts from
-     * here, and the app refuses a craft the character cannot afford.
-     * The DM or the player sets it from the crafting screen (see
-     * CharacterService.setGold()): loot and shopping both land here.
-     */
-    private int gold = 0;
-
-    /*
      * ACTIVE WEAPON SET: 1 OR 2
      * -------------------------
      * Which of the character's two weapon sets the paper doll is
@@ -84,105 +73,40 @@ public class PlayerCharacter {
     @JsonManagedReference
     private List<InventoryItem> items = new ArrayList<>();
 
-    public Long getId() {
-        return id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
-    public String getName() {
-        return name;
-    }
+    public String getRace() { return race; }
+    public void setRace(String race) { this.race = race; }
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    public String getCharacterClass() { return characterClass; }
+    public void setCharacterClass(String characterClass) { this.characterClass = characterClass; }
 
-    public String getRace() {
-        return race;
-    }
+    public int getLevel() { return level; }
+    public void setLevel(int level) { this.level = level; }
 
-    public void setRace(String race) {
-        this.race = race;
-    }
+    public String getOwnerUsername() { return ownerUsername; }
+    public void setOwnerUsername(String ownerUsername) { this.ownerUsername = ownerUsername; }
 
-    public String getCharacterClass() {
-        return characterClass;
-    }
+    public int getMaxHp() { return maxHp; }
+    public void setMaxHp(int maxHp) { this.maxHp = maxHp; }
 
-    public void setCharacterClass(String characterClass) {
-        this.characterClass = characterClass;
-    }
+    public int getCurrentHp() { return currentHp; }
+    public void setCurrentHp(int currentHp) { this.currentHp = currentHp; }
 
-    public int getLevel() {
-        return level;
-    }
+    public int getActiveWeaponSet() { return activeWeaponSet; }
+    public void setActiveWeaponSet(int activeWeaponSet) { this.activeWeaponSet = activeWeaponSet; }
 
-    public void setLevel(int level) {
-        this.level = level;
-    }
+    public Long getVersion() { return version; }
 
-    public String getOwnerUsername() {
-        return ownerUsername;
-    }
+    public AbilityScores getAbilityScores() { return abilityScores; }
+    public void setAbilityScores(AbilityScores abilityScores) { this.abilityScores = abilityScores; }
 
-    public void setOwnerUsername(String ownerUsername) {
-        this.ownerUsername = ownerUsername;
-    }
-
-    public int getMaxHp() {
-        return maxHp;
-    }
-
-    public void setMaxHp(int maxHp) {
-        this.maxHp = maxHp;
-    }
-
-    public int getCurrentHp() {
-        return currentHp;
-    }
-
-    public void setCurrentHp(int currentHp) {
-        this.currentHp = currentHp;
-    }
-
-    public int getGold() {
-        return gold;
-    }
-
-    public void setGold(int gold) {
-        this.gold = gold;
-    }
-
-    public int getActiveWeaponSet() {
-        return activeWeaponSet;
-    }
-
-    public void setActiveWeaponSet(int activeWeaponSet) {
-        this.activeWeaponSet = activeWeaponSet;
-    }
-
-    public Long getVersion() {
-        return version;
-    }
-
-    public AbilityScores getAbilityScores() {
-        return abilityScores;
-    }
-
-    public void setAbilityScores(AbilityScores abilityScores) {
-        this.abilityScores = abilityScores;
-    }
-
-    public List<TrackedResource> getResources() {
-        return resources;
-    }
-
-    public List<InventoryItem> getItems() {
-        return items;
-    }
+    public List<TrackedResource> getResources() { return resources; }
+    public List<InventoryItem> getItems() { return items; }
 
     /**
      * Derived, not stored: carrying capacity is STR x 15 lb (PHB rule).

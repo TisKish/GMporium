@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * @Transactional on the class rolls back every change after each test,
  * so tests never pollute each other. SeedData runs too, so the catalog
  * already holds the standard items when these tests start: "Herbalism
- * Kit", "Mandrake Root", "Potion of Healing", and "Antitoxin" are all
+ * Kit", "Mandrake Root", "Healing Potion", and "Antitoxin" are all
  * seeded, so the recipes below use real catalog names.
  * The helpers below keep the tests short: newCharacter() makes a test
  * character, loginAs() pretends a user is logged in, findCatalog()
  * looks a seeded catalog entry up by name, giveItem() puts an item
  * in the character's backpack, and makePotionRecipe() builds the
- * "Brew Potion of Healing" recipe (Herbalism Kit, 2 x Mandrake Root,
+ * "Brew Healing Potion" recipe (Herbalism Kit, 2 x Mandrake Root,
  * free) and the "Brew Antitoxin" recipe (Herbalism Kit, 1 x Mandrake
  * Root, 25 gp).
  */
@@ -118,13 +118,13 @@ class CraftingTest {
      * HELPER: findCatalog()
      * ---------------------
      * Look a seeded catalog entry up by its exact name. The catalog is
-     * seeded by SeedData, so "Potion of Healing" is always there. If the
+     * seeded by SeedData, so "Healing Potion" is always there. If the
      * name is wrong, the test fails here with a clear message instead
      * of a confusing null further down.
      */
     private CatalogItem findCatalog(String name) {
         return catalog.findByNameContainingIgnoreCaseOrderByNameAsc(
-                name, PageRequest.of(0, 20))
+                        name, PageRequest.of(0, 20))
                 .stream().filter(e -> e.getName().equals(name)).findFirst().orElseThrow();
     }
 
@@ -158,13 +158,13 @@ class CraftingTest {
     /*
      * HELPER: makePotionRecipe()
      * -------------------------
-     * Build the "Brew Potion of Healing" recipe: it needs a Herbalism
+     * Build the "Brew Healing Potion" recipe: it needs a Herbalism
      * Kit, consumes 2 x Mandrake Root, costs nothing, and yields
-     * 1 Potion of Healing. The recipe is saved and returned.
+     * 1 Healing Potion. The recipe is saved and returned.
      */
     private Recipe makePotionRecipe() {
-        return service.createRecipe("Brew Potion of Healing", "Herbalism Kit",
-                findCatalog("Potion of Healing").getId(), 1, null,
+        return service.createRecipe("Brew Healing Potion", "Herbalism Kit",
+                findCatalog("Healing Potion").getId(), 1,
                 List.of(new RecipeIngredient("Mandrake Root", 2)));
     }
 
@@ -172,12 +172,12 @@ class CraftingTest {
      * HELPER: makeAntitoxinRecipe()
      * ----------------------------
      * Build the "Brew Antitoxin" recipe: it needs a Herbalism Kit,
-     * consumes 1 x Mandrake Root, costs 25 gold, and yields
-     * 1 Antitoxin. The recipe is saved and returned.
+     * consumes 1 x Mandrake Root, and yields 1 Antitoxin. The recipe
+     * is saved and returned.
      */
     private Recipe makeAntitoxinRecipe() {
         return service.createRecipe("Brew Antitoxin", "Herbalism Kit",
-                findCatalog("Antitoxin").getId(), 1, 25,
+                findCatalog("Antitoxin").getId(), 1,
                 List.of(new RecipeIngredient("Mandrake Root", 1)));
     }
 
@@ -216,7 +216,7 @@ class CraftingTest {
      * ---------------------------------------------
      * Brewing one potion with 2 Mandrake Root in the pack leaves no
      * roots behind (the stack hits zero and is removed) and adds
-     * 1 Potion of Healing.
+     * 1 Healing Potion.
      */
     @Test
     void craftConsumesIngredientsAndYieldsOutput() {
@@ -227,7 +227,7 @@ class CraftingTest {
 
         PlayerCharacter updated = service.craftRecipe(c.getId(), recipe.getId(), 1);
         assertEquals(0, countOf(updated, "Mandrake Root"));
-        assertEquals(1, countOf(updated, "Potion of Healing"));
+        assertEquals(1, countOf(updated, "Healing Potion"));
     }
 
     /*
@@ -246,7 +246,7 @@ class CraftingTest {
 
         PlayerCharacter updated = service.craftRecipe(c.getId(), recipe.getId(), 2);
         assertEquals(0, countOf(updated, "Mandrake Root"));
-        assertEquals(2, countOf(updated, "Potion of Healing"));
+        assertEquals(2, countOf(updated, "Healing Potion"));
     }
 
     /*
@@ -267,7 +267,7 @@ class CraftingTest {
                 () -> service.craftRecipe(c.getId(), recipe.getId(), 1));
         PlayerCharacter unchanged = service.findById(c.getId());
         assertEquals(1, countOf(unchanged, "Mandrake Root"));
-        assertEquals(0, countOf(unchanged, "Potion of Healing"));
+        assertEquals(0, countOf(unchanged, "Healing Potion"));
     }
 
     /*
@@ -287,66 +287,6 @@ class CraftingTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.craftRecipe(c.getId(), recipe.getId(), 1));
-    }
-
-    /*
-     * TEST: craftWithoutEnoughGoldIsRejectedAndConsumesNothing()
-     * ---------------------------------------------------------
-     * Brewing an antitoxin costs 25 gold. With only 10 gold the craft
-     * must fail, and the failure must consume nothing: the root is
-     * still there, the gold is still 10, and no antitoxin appears.
-     */
-    @Test
-    void craftWithoutEnoughGoldIsRejectedAndConsumesNothing() {
-        PlayerCharacter c = newCharacter("Test");
-        Recipe recipe = makeAntitoxinRecipe();
-        giveItem(c.getId(), "Herbalism Kit", 1);
-        giveItem(c.getId(), "Mandrake Root", 1);
-        service.setGold(c.getId(), 10);
-
-        assertThrows(IllegalArgumentException.class,
-                () -> service.craftRecipe(c.getId(), recipe.getId(), 1));
-        PlayerCharacter unchanged = service.findById(c.getId());
-        assertEquals(1, countOf(unchanged, "Mandrake Root"));
-        assertEquals(10, unchanged.getGold());
-        assertEquals(0, countOf(unchanged, "Antitoxin"));
-    }
-
-    /*
-     * TEST: craftDeductsGold()
-     * -----------------------
-     * Brewing one antitoxin with 100 gold leaves 75 gold behind:
-     * the 25 gp cost is paid once per craft.
-     */
-    @Test
-    void craftDeductsGold() {
-        PlayerCharacter c = newCharacter("Test");
-        Recipe recipe = makeAntitoxinRecipe();
-        giveItem(c.getId(), "Herbalism Kit", 1);
-        giveItem(c.getId(), "Mandrake Root", 1);
-        service.setGold(c.getId(), 100);
-
-        PlayerCharacter updated = service.craftRecipe(c.getId(), recipe.getId(), 1);
-        assertEquals(75, updated.getGold());
-        assertEquals(1, countOf(updated, "Antitoxin"));
-    }
-
-    /*
-     * TEST: freeRecipeCostsNoGold()
-     * ----------------------------
-     * A recipe with no gold cost (null) leaves the gold untouched:
-     * brewing a free potion with 40 gold still leaves 40 gold.
-     */
-    @Test
-    void freeRecipeCostsNoGold() {
-        PlayerCharacter c = newCharacter("Test");
-        Recipe recipe = makePotionRecipe();
-        giveItem(c.getId(), "Herbalism Kit", 1);
-        giveItem(c.getId(), "Mandrake Root", 2);
-        service.setGold(c.getId(), 40);
-
-        PlayerCharacter updated = service.craftRecipe(c.getId(), recipe.getId(), 1);
-        assertEquals(40, updated.getGold());
     }
 
     /*
@@ -380,31 +320,8 @@ class CraftingTest {
     void createRecipeRejectsDuplicateName() {
         makePotionRecipe();
         assertThrows(IllegalArgumentException.class, () -> service.createRecipe(
-                "Brew Potion of Healing", "Herbalism Kit",
-                findCatalog("Potion of Healing").getId(), 1, null,
+                "Brew Healing Potion", "Herbalism Kit",
+                findCatalog("Healing Potion").getId(), 1,
                 List.of(new RecipeIngredient("Mandrake Root", 2))));
-    }
-
-    /*
-     * TEST: setGoldRejectsNegative()
-     * -----------------------------
-     * Gold cannot go below zero: setting it to -5 is rejected.
-     */
-    @Test
-    void setGoldRejectsNegative() {
-        PlayerCharacter c = newCharacter("Test");
-        assertThrows(IllegalArgumentException.class, () -> service.setGold(c.getId(), -5));
-    }
-
-    /*
-     * TEST: setGoldSetsTheBalance()
-     * ----------------------------
-     * Setting gold to 120 stores 120: loot and shopping land here.
-     */
-    @Test
-    void setGoldSetsTheBalance() {
-        PlayerCharacter c = newCharacter("Test");
-        PlayerCharacter updated = service.setGold(c.getId(), 120);
-        assertEquals(120, updated.getGold());
     }
 }

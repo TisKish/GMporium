@@ -62,9 +62,9 @@ public class CharacterController {
      * ----------------------------
      * Show the list of characters on the login screen.
      * This is the ONLY list method, and it is filtered by who is asking:
-     * - The DM (login "dm") gets the whole party, all four characters.
-     * - A player (login "jelly", for example) gets only the characters
-     * they own. For Jelly that is just Jelly's sheet.
+     *   - The DM (login "dm") gets the whole party, all four characters.
+     *   - A player (login "jelly", for example) gets only the characters
+     *     they own. For Jelly that is just Jelly's sheet.
      * How? We call service.findVisibleToCurrentUser(). That method looks
      * at who is logged in (Spring Security already knows), and returns
      * either everyone (DM) or only the caller's own characters (player).
@@ -99,10 +99,8 @@ public class CharacterController {
      * caller's role before this method even runs, and a player gets a
      * 403. Players get their character from the DM, they do not create
      * their own.
-     * 
      * @Valid means "check the request body against the validation rules
      * on PlayerCharacter first" (for example, the name must not be blank).
-     * 
      * @ResponseStatus(CREATED) means a successful create answers with
      * HTTP 201 instead of the usual 200.
      * IMPORTANT FOR THE DM: set ownerUsername on the new character to
@@ -142,7 +140,7 @@ public class CharacterController {
      */
     @PostMapping("/{id}/damage")
     public PlayerCharacter damage(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.DamageRequest body) {
+                                  @Valid @RequestBody Requests.DamageRequest body) {
         return service.applyDamage(id, body.amount());
     }
 
@@ -155,7 +153,7 @@ public class CharacterController {
      */
     @PostMapping("/{id}/heal")
     public PlayerCharacter heal(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.HealRequest body) {
+                                @Valid @RequestBody Requests.HealRequest body) {
         return service.applyHeal(id, body.amount());
     }
 
@@ -186,21 +184,6 @@ public class CharacterController {
     }
 
     /*
-     * setGold() — POST /api/characters/{id}/gold
-     * ------------------------------------------
-     * Set how much gold a character carries, for example after the
-     * party splits loot. The body holds the new count, for example
-     * {"gold": 120}. The service rejects a negative count. Same
-     * ownership check as every other character change, inside the
-     * service. Returns the updated character.
-     */
-    @PostMapping("/{id}/gold")
-    public PlayerCharacter setGold(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.SetGoldRequest body) {
-        return service.setGold(id, body.gold());
-    }
-
-    /*
      * addResource() — POST /api/characters/{id}/resources
      * ---------------------------------------------------
      * Add a new tracked resource to a character, for example "Spell
@@ -211,7 +194,7 @@ public class CharacterController {
     @PostMapping("/{id}/resources")
     @ResponseStatus(HttpStatus.CREATED)
     public TrackedResource addResource(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.CreateResourceRequest body) {
+                                       @Valid @RequestBody Requests.CreateResourceRequest body) {
         return service.addResource(id, body.name(), body.max());
     }
 
@@ -234,7 +217,7 @@ public class CharacterController {
     @PostMapping("/{id}/items")
     @ResponseStatus(HttpStatus.CREATED)
     public PlayerCharacter addItem(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.CreateItemRequest body) {
+                                   @Valid @RequestBody Requests.CreateItemRequest body) {
         return service.addItem(id, body.name(), body.quantity(), body.notes(),
                 body.category(), body.subcategory(),
                 body.weight() == null ? 0 : body.weight(), body.rarity(),
@@ -256,7 +239,7 @@ public class CharacterController {
     @PostMapping("/{id}/items/from-catalog")
     @ResponseStatus(HttpStatus.CREATED)
     public PlayerCharacter addFromCatalog(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.AddFromCatalogRequest body) {
+                                          @Valid @RequestBody Requests.AddFromCatalogRequest body) {
         return service.addFromCatalog(id, body.catalogItemId(), body.quantity())
                 .getCharacter();
     }
@@ -274,7 +257,7 @@ public class CharacterController {
      */
     @PostMapping("/{id}/weapon-set")
     public PlayerCharacter switchWeaponSet(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.SwitchWeaponSetRequest body) {
+                                           @Valid @RequestBody Requests.SwitchWeaponSetRequest body) {
         return service.switchWeaponSet(id, body.weaponSet());
     }
 }

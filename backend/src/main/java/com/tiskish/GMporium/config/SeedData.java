@@ -617,9 +617,9 @@ public class SeedData implements CommandLineRunner {
                 if (recipes.count() > 0) {
                         return; // recipes already seeded, do nothing
                 }
-                addRecipe("Brew Potion of Healing", "Herbalism Kit", "Potion of Healing", 1, null,
+                addRecipe("Brew Potion of Healing", "Herbalism Kit", "Potion of Healing", 1,
                                 List.of(new RecipeIngredient("Mandrake Root", 2)));
-                addRecipe("Brew Antitoxin", "Herbalism Kit", "Antitoxin", 1, 25,
+                addRecipe("Brew Antitoxin", "Herbalism Kit", "Antitoxin", 1,
                                 List.of(new RecipeIngredient("Mandrake Root", 1)));
         }
 
@@ -633,7 +633,7 @@ public class SeedData implements CommandLineRunner {
          * exact name, so it must already exist there.
          */
         private void addRecipe(String name, String toolName, String outputName,
-                        int outputQuantity, Integer goldCost,
+                        int outputQuantity,
                         List<RecipeIngredient> ingredients) {
                 CatalogItem output = catalog.findByNameContainingIgnoreCaseOrderByNameAsc(
                                 outputName, PageRequest.of(0, 1)).stream()
@@ -644,7 +644,6 @@ public class SeedData implements CommandLineRunner {
                 recipe.setToolName(toolName);
                 recipe.setOutput(output);
                 recipe.setOutputQuantity(outputQuantity);
-                recipe.setGoldCost(goldCost);
                 for (RecipeIngredient ing : ingredients) {
                         ing.setRecipe(recipe);
                         recipe.getIngredients().add(ing);

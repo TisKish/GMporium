@@ -29,29 +29,29 @@ import {
  * --------------------------------------
  * This is the crafting screen: the recipe book. It opens on a grid
  * of the character's artisan tools (one tile per tool), and tapping
- * a tile shows that tool's recipes as a list. It has four parts:
- *   1. A gold row: how much gold the character carries, with a box to
- *      set it (loot and shopping both land here).
- *   2. The tool grid: one tile per inventory item carrying the
+ * a tile shows that tool's recipes as a list. It has three parts:
+ *   1. The tool grid: one tile per inventory item carrying the
  *      "artisan tool" tag, with how many recipes that tool has. A
  *      tool without the tag never gets a tile.
- *   3. The recipe list: after tapping a tool, its recipes as cards
+ *   2. The recipe list: after tapping a tool, its recipes as cards
  *      with ingredients, a quantity stepper, and a Craft button.
  *      Recipes for tools the character does not own never reach this
  *      screen: the backend filters them out.
- *   4. The DM-only "Add recipe" form: the early way to write recipes
+ *   3. The DM-only "Add recipe" form: the early way to write recipes
  *      into the book. The DM picks the finished item from the catalog,
  *      names the tool, and lists the ingredients.
  *
  * HOW A CRAFT WORKS FROM HERE
  * ---------------------------
  * Tapping Craft sends the recipe and the chosen count to the backend,
- * which checks the tool, every ingredient, and the gold for the whole
- * batch before it takes anything. On success the backend returns the
- * updated character (ingredients spent, gold paid, finished items in
- * the backpack), and onChange() swaps it in, so every count on this
+ * which checks the tool and every ingredient for the whole batch
+ * before it takes anything. On success the backend returns the
+ * updated character (ingredients spent, finished items in the
+ * backpack), and onChange() swaps it in, so every count on this
  * screen updates at once. On failure the backend returns an error and
- * nothing changes: the error is shown under the gold row.
+ * nothing changes: the error is shown near the top of the screen.
+ * Gold is not part of this: the table handles gold in person, so
+ * crafting only ever costs ingredients.
  */
 
 export default function CraftingPanel({ character, isDm, onChange }) {
@@ -71,18 +71,14 @@ export default function CraftingPanel({ character, isDm, onChange }) {
   // The recipe currently being crafted, so its button can be
   // disabled while the backend works. null when nothing is crafting.
   const [craftingId, setCraftingId] = useState(null);
-  // The gold box's text, and whether a gold save is running.
-  const [goldValue, setGoldValue] = useState(String(character.gold ?? 0));
-  const [goldSaving, setGoldSaving] = useState(false);
   // Whether the DM's "Add recipe" form is open.
   const [showAdd, setShowAdd] = useState(false);
   // The "Add recipe" form fields: the recipe name, the tool it needs,
-  // how many the craft yields, and the gold cost (blank = free).
+  // and how many the craft yields.
   const [form, setForm] = useState({
     name: "",
     toolName: "",
     outputQuantity: 1,
-    goldCost: "",
   });
   // The form's ingredient rows: one name and count each. The form
   // starts with one empty row, and the DM adds more as needed.
@@ -117,18 +113,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
       cancelled = true;
     };
   }, [character.id]);
-
-  /*
-   * KEEP THE GOLD BOX IN STEP WITH THE CHARACTER
-   * -------------------------------------------
-   * When the character's gold changes (a craft paid for something,
-   * a save landed), the box shows the new number. Typing in the box
-   * does not change character.gold, so this never clobbers a half
-   * typed number.
-   */
-  useEffect(() => {
-    setGoldValue(String(character.gold ?? 0));
-  }, [character.gold]);
 
   /*
    * BACK TO THE GRID WHEN THE CHARACTER CHANGES
@@ -196,32 +180,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
   }
 
   /*
-   * SAVE GOLD
-   * ---------
-   * Reads the gold box, checks it is a whole number 0 or more, and
-   * sends it to the backend. On success the returned character
-   * replaces the old one (onChange). A bad number shows an error
-   * instead of calling the backend.
-   */
-  async function saveGold() {
-    const value = parseInt(goldValue, 10);
-    if (Number.isNaN(value) || value < 0) {
-      setError("Gold must be a whole number, 0 or more.");
-      return;
-    }
-    setError("");
-    setGoldSaving(true);
-    try {
-      const updated = await api.setGold(character.id, value);
-      onChange(updated);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setGoldSaving(false);
-    }
-  }
-
-  /*
    * RESET THE "ADD RECIPE" FORM
    * ---------------------------
    * Back to a blank form: no name, no tool, one empty ingredient
@@ -229,7 +187,7 @@ export default function CraftingPanel({ character, isDm, onChange }) {
    * saved.
    */
   function resetForm() {
-    setForm({ name: "", toolName: "", outputQuantity: 1, goldCost: "" });
+    setForm({ name: "", toolName: "", outputQuantity: 1 });
     setIngredients([{ name: "", quantity: 1 }]);
     setOutputQuery("");
     setOutputResults([]);
@@ -241,11 +199,11 @@ export default function CraftingPanel({ character, isDm, onChange }) {
    * SAVE A NEW RECIPE (DM ONLY)
    * ---------------------------
    * Checks the form first (a name, a tool, a picked output, at least
-   * one named ingredient), then sends it to the backend. A blank gold
-   * cost means "free" (null). On success the visible list is
-   * reloaded, so the new recipe appears at once when this character
-   * owns its tool, the form closes, and the success line names it.
-   * On failure the form's own error line explains why.
+   * one named ingredient), then sends it to the backend. On success
+   * the visible list is reloaded, so the new recipe appears at once
+   * when this character owns its tool, the form closes, and the
+   * success line names it. On failure the form's own error line
+   * explains why.
    */
   async function submitRecipe(e) {
     e.preventDefault();
@@ -267,12 +225,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
       setFormError("Add at least one ingredient.");
       return;
     }
-    const goldCost =
-      form.goldCost.trim() === "" ? null : parseInt(form.goldCost, 10);
-    if (goldCost !== null && (Number.isNaN(goldCost) || goldCost < 0)) {
-      setFormError("Gold cost must be a whole number, 0 or more, or blank for free.");
-      return;
-    }
     setFormSaving(true);
     try {
       await api.createRecipe({
@@ -280,7 +232,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
         toolName: form.toolName.trim(),
         outputCatalogItemId: output.id,
         outputQuantity: Math.max(1, parseInt(form.outputQuantity, 10) || 1),
-        goldCost,
         ingredients: rows.map((r) => ({
           name: r.name.trim(),
           quantity: Math.max(1, parseInt(r.quantity, 10) || 1),
@@ -340,9 +291,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
           </IonCardTitle>
           <IonCardSubtitle>
             Yields {recipe.outputQuantity} x {recipe.output.name}
-            {recipe.goldCost === null || recipe.goldCost === undefined
-              ? " · Free"
-              : ` · ${recipe.goldCost} gp per craft`}
           </IonCardSubtitle>
         </IonCardHeader>
         {/*
@@ -423,34 +371,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
 
   return (
     <div>
-      {/*
-        THE GOLD ROW
-        ------------
-        How much gold this character carries, with a box to set it.
-        The number shown is the character's gold; the box is editable
-        so loot and shopping land here without DBeaver.
-      */}
-      <IonCard className="goldcard">
-        <IonCardHeader>
-          <IonCardTitle>Gold: {character.gold ?? 0} gp</IonCardTitle>
-          <IonCardSubtitle>Crafting costs are paid from here</IonCardSubtitle>
-        </IonCardHeader>
-        <div className="goldrow">
-          <IonInput
-            label="Set gold"
-            labelPlacement="stacked"
-            type="number"
-            inputmode="numeric"
-            min="0"
-            value={goldValue}
-            onIonInput={(e) => setGoldValue(e.detail.value ?? "")}
-          />
-          <IonButton onClick={saveGold} disabled={goldSaving}>
-            Set
-          </IonButton>
-        </div>
-      </IonCard>
-
       {error && (
         <IonText color="danger">
           <p>{error}</p>
@@ -537,8 +457,8 @@ export default function CraftingPanel({ character, isDm, onChange }) {
         Only the DM sees this (App.jsx passes isDm). The form asks for
         the recipe name, the tool it needs, the finished item (picked
         from a catalog search, so the output is always a real catalog
-        entry), how many one craft yields, the optional gold cost, and
-        the ingredient rows. Saving reloads the visible list.
+        entry), how many one craft yields, and the ingredient rows.
+        Saving reloads the visible list.
       */}
       {isDm && (
         <div>
@@ -642,20 +562,6 @@ export default function CraftingPanel({ character, isDm, onChange }) {
                           ...form,
                           outputQuantity: e.detail.value ?? 1,
                         })
-                      }
-                    />
-                  </IonItem>
-                  <IonItem>
-                    <IonInput
-                      label="Gold cost per craft (blank = free)"
-                      labelPlacement="stacked"
-                      type="number"
-                      inputmode="numeric"
-                      min="0"
-                      placeholder="Free"
-                      value={form.goldCost}
-                      onIonInput={(e) =>
-                        setForm({ ...form, goldCost: e.detail.value ?? "" })
                       }
                     />
                   </IonItem>
