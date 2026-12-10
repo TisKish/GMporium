@@ -140,9 +140,16 @@ ion-input.amountinput { flex: 0 0 7rem; }
 
 /* The recipe cards: the same card styling as the tiles, with their
    lists and buttons inside. IonList/IonItem supply the rows, so
-   these only set the spacing. */
+   these only set the spacing. The header is the tap target that
+   opens and closes the card, so it gets a pointer cursor. */
 .recipecard { margin: 0 0 0.75rem 0; }
 .recipecard ion-list { padding: 0; }
+.recipecard ion-card-header { cursor: pointer; }
+
+/* The row inside a recipe card's header: the name takes the space
+   that is left over, so the collapse chevron sits at the right edge. */
+.reciperow { display: flex; gap: 0.5rem; align-items: center; }
+.reciperow ion-card-title { flex: 1 1 auto; }
 
 /* The tool heading above a tool's recipes ("Herbalism Kit"). */
 .toolheading { margin: 1rem 0 0.5rem; }

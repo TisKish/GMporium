@@ -16,6 +16,7 @@ import {
   IonText,
 } from "@ionic/react";
 import { api } from "./api";
+import { chevronDown, chevronUp } from "ionicons/icons";
 import {
   CATEGORY_ICONS,
   artisanTools,
@@ -68,6 +69,11 @@ export default function CraftingPanel({ character, isDm, onChange }) {
   // The chosen craft count per recipe, by recipe id. A recipe with
   // no entry here crafts 1 at a time.
   const [quantities, setQuantities] = useState({});
+  // Which recipe cards are expanded, by recipe id. Every card starts
+  // collapsed, so a long list stays short; tapping a card's header
+  // opens that one, tapping again closes it. Each card is
+  // independent: opening one does not close the others.
+  const [expanded, setExpanded] = useState({});
   // The recipe currently being crafted, so its button can be
   // disabled while the backend works. null when nothing is crafting.
   const [craftingId, setCraftingId] = useState(null);
@@ -270,101 +276,118 @@ export default function CraftingPanel({ character, isDm, onChange }) {
    * ONE RECIPE CARD
    * ---------------
    * A plain function (not a separate component) that renders one
-   * recipe: its name, what it yields, the ingredient rows with have
-   * versus need for the chosen batch (short rows in red), the
-   * quantity stepper, and the Craft button. It is used by the list
-   * view below, once per recipe of the selected tool.
+   * recipe. The card starts collapsed: only its name, what it yields,
+   * and a chevron show. Tapping the header expands it, revealing the
+   * ingredient rows with have versus need for the chosen batch (short
+   * rows in red), the quantity stepper, and the Craft button. It is
+   * used by the list view below, once per recipe of the selected tool.
    */
   function renderRecipeCard(recipe) {
     // The chosen count for this recipe (1 when untouched), the most
     // this character can afford right now, and whether the chosen
-    // count is affordable.
+    // count is affordable. isOpen is whether this card is expanded.
     const qty = quantities[recipe.id] ?? 1;
     const max = maxCraftable(recipe, character);
     const affordable = canCraft(recipe, character, qty);
+    const isOpen = !!expanded[recipe.id];
     return (
       <IonCard key={recipe.id} className="recipecard">
-        <IonCardHeader>
-          <IonCardTitle>
-            {recipe.name}
-            {recipe.outputQuantity > 1 && ` (makes ${recipe.outputQuantity})`}
-          </IonCardTitle>
+        {/*
+          THE HEADER: THE TAP TARGET
+          --------------------------
+          Tapping anywhere on the header opens or closes this card.
+          The name and what it yields stay visible even collapsed,
+          so the list still reads at a glance. The chevron points up
+          when open, down when closed, the same as the Charges card.
+        */}
+        <IonCardHeader onClick={() => setExpanded((e) => ({ ...e, [recipe.id]: !e[recipe.id] }))}>
+          <div className="reciperow">
+            <IonCardTitle>
+              {recipe.name}
+              {recipe.outputQuantity > 1 && ` (makes ${recipe.outputQuantity})`}
+            </IonCardTitle>
+            <IonIcon icon={isOpen ? chevronUp : chevronDown} />
+          </div>
           <IonCardSubtitle>
             Yields {recipe.outputQuantity} x {recipe.output.name}
           </IonCardSubtitle>
         </IonCardHeader>
-        {/*
-          THE INGREDIENTS
-          ---------------
-          One row per ingredient: its name, and how many you have
-          against how many this batch needs. A short row turns red,
-          so the missing piece is obvious at a glance. The "need"
-          already multiplies by the chosen count: crafting 3 potions
-          needs 6 roots.
-        */}
-        <IonList>
-          {recipe.ingredients.map((ing) => {
-            const owned = countOwned(character, ing.itemName);
-            const needed = ing.quantity * qty;
-            const short = owned < needed;
-            return (
-              <IonItem key={ing.id}>
-                <IonLabel>{ing.itemName}</IonLabel>
-                <IonText color={short ? "danger" : undefined}>
-                  {owned} / {needed}
-                </IonText>
-              </IonItem>
-            );
-          })}
-        </IonList>
-        {/*
-          THE QUANTITY STEPPER AND CRAFT BUTTON
-          --------------------------------------
-          Minus and plus choose how many copies to craft. Plus stops
-          at the most affordable right now, and the line under it
-          says what that most is. The Craft button stays greyed out
-          while the batch is unaffordable (or while a craft is
-          running), so an impossible craft fails before you tap it,
-          not after.
-        */}
-        <div className="qtyrow">
-          <IonButton
-            size="small"
-            disabled={qty <= 1}
-            onClick={() =>
-              setQuantities((q) => ({
-                ...q,
-                [recipe.id]: Math.max(1, qty - 1),
-              }))
-            }
-          >
-            -
-          </IonButton>
-          <span className="qtyvalue">{qty}</span>
-          <IonButton
-            size="small"
-            disabled={qty >= max}
-            onClick={() =>
-              setQuantities((q) => ({
-                ...q,
-                [recipe.id]: Math.min(max, qty + 1),
-              }))
-            }
-          >
-            +
-          </IonButton>
-          <IonButton
-            disabled={!affordable || craftingId === recipe.id}
-            onClick={() => craft(recipe)}
-          >
-            {craftingId === recipe.id ? "Crafting..." : "Craft"}
-          </IonButton>
-        </div>
-        <p className="muted small qtyhint">
-          {max === 0
-            ? "You cannot craft this right now."
-            : `You can craft up to ${max}.`}
-        </p>
+        {isOpen && (
+          <>
+            {/*
+              THE INGREDIENTS
+              ---------------
+              One row per ingredient: its name, and how many you have
+              against how many this batch needs. A short row turns red,
+              so the missing piece is obvious at a glance. The "need"
+              already multiplies by the chosen count: crafting 3 potions
+              needs 6 roots.
+            */}
+            <IonList>
+              {recipe.ingredients.map((ing) => {
+                const owned = countOwned(character, ing.itemName);
+                const needed = ing.quantity * qty;
+                const short = owned < needed;
+                return (
+                  <IonItem key={ing.id}>
+                    <IonLabel>{ing.itemName}</IonLabel>
+                    <IonText color={short ? "danger" : undefined}>
+                      {owned} / {needed}
+                    </IonText>
+                  </IonItem>
+                );
+              })}
+            </IonList>
+            {/*
+              THE QUANTITY STEPPER AND CRAFT BUTTON
+              --------------------------------------
+              Minus and plus choose how many copies to craft. Plus stops
+              at the most affordable right now, and the line under it
+              says what that most is. The Craft button stays greyed out
+              while the batch is unaffordable (or while a craft is
+              running), so an impossible craft fails before you tap it,
+              not after.
+            */}
+            <div className="qtyrow">
+              <IonButton
+                size="small"
+                disabled={qty <= 1}
+                onClick={() =>
+                  setQuantities((q) => ({
+                    ...q,
+                    [recipe.id]: Math.max(1, qty - 1),
+                  }))
+                }
+              >
+                -
+              </IonButton>
+              <span className="qtyvalue">{qty}</span>
+              <IonButton
+                size="small"
+                disabled={qty >= max}
+                onClick={() =>
+                  setQuantities((q) => ({
+                    ...q,
+                    [recipe.id]: Math.min(max, qty + 1),
+                  }))
+                }
+              >
+                +
+              </IonButton>
+              <IonButton
+                disabled={!affordable || craftingId === recipe.id}
+                onClick={() => craft(recipe)}
+              >
+                {craftingId === recipe.id ? "Crafting..." : "Craft"}
+              </IonButton>
+            </div>
+            <p className="muted small qtyhint">
+              {max === 0
+                ? "You cannot craft this right now."
+                : `You can craft up to ${max}.`}
+            </p>
+          </>
+        )}
       </IonCard>
     );
   }
