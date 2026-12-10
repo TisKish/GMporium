@@ -208,4 +208,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(recipe),
     }),
+
+  // Attune to an item, taking one of the character's three
+  // attunement slots. Only an item carrying the "attunement" tag may
+  // be attuned, and a fourth attunement is refused. Returns the
+  // updated character.
+  attuneItem: (itemId) =>
+    request(`/api/items/${itemId}/attune`, { method: "POST" }),
+
+  // Break the attunement to an item, freeing its slot for another
+  // item. Returns the updated character.
+  unattuneItem: (itemId) =>
+    request(`/api/items/${itemId}/unattune`, { method: "POST" }),
 };

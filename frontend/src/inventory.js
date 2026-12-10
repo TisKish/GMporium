@@ -108,7 +108,7 @@ export const CATEGORY_LABELS = {
   FOOD: "Food",
   GEAR: "Gear",
   TOOL: "Tools",
-  KEY: "Keys",
+  KEY: "Key Items",
   TREASURE: "Treasure",
   INGREDIENT: "Ingredients",
   COMPONENT: "Components",
@@ -450,6 +450,58 @@ export function artisanTools(character) {
     }
   }
   return tools;
+}
+
+/*
+ * MAX_ATTUNED_ITEMS: HOW MANY ITEMS A CHARACTER MAY BE ATTUNED TO
+ * ---------------------------------------------------------------
+ * D&D says 3. The equipment screen shows this many attunement slots,
+ * and the backend refuses a fourth attunement. Change it here and on
+ * the backend together (CharacterService.MAX_ATTUNED_ITEMS), or the
+ * two sides will disagree about the limit.
+ */
+export const MAX_ATTUNED_ITEMS = 3;
+
+/*
+ * hasAttunementTag(item): MAY THIS ITEM BE ATTUNED TO?
+ * ----------------------------------------------------
+ * True when the item carries the "attunement" tag. The check ignores
+ * case, though tags are stored lowercase. Only such items get an
+ * Attune button on their detail sheet; the backend checks the same
+ * thing again before it attunes anything.
+ */
+export function hasAttunementTag(item) {
+  return (item.tags || []).some(
+    (t) => t.name && t.name.toLowerCase() === "attunement"
+  );
+}
+
+/*
+ * attunedItems(character): THE ITEMS THIS CHARACTER IS ATTUNED TO
+ * --------------------------------------------------------------
+ * The inventory items with an attunement slot filled in, in slot
+ * order (slot 1 first). The equipment screen's attunement window
+ * and its "N / 3 attuned" count are built from this list.
+ */
+export function attunedItems(character) {
+  if (!character || !character.items) return [];
+  return character.items
+    .filter((item) => item.attunedSlot !== null && item.attunedSlot !== undefined)
+    .sort((a, b) => a.attunedSlot - b.attunedSlot);
+}
+
+/*
+ * attunedInSlot(character, slot): THE ITEM IN ONE ATTUNEMENT SLOT
+ * --------------------------------------------------------------
+ * The item attuned to the given slot (1, 2, or 3), or null when the
+ * slot is empty. The attunement window calls this once per slot, so
+ * each of the three boxes knows what to show.
+ */
+export function attunedInSlot(character, slot) {
+  if (!character || !character.items) return null;
+  return (
+    character.items.find((item) => item.attunedSlot === slot) || null
+  );
 }
 
 // A short, readable description of what a slot accepts, for the slot

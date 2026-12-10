@@ -32,6 +32,7 @@ import {
   equippedInSlot,
   formatPrice,
   formatText,
+  hasAttunementTag,
   hasCharges,
   slotsFor,
   sortedTags,
@@ -423,6 +424,16 @@ export default function CategoryView({ character, category, onChange }) {
                   +
                 </IonButton>
               </div>
+              {/*
+                THE ERROR LINE, INSIDE THE SHEET
+                --------------------------------
+                The screen also shows errors at its top, but this sheet
+                covers the screen while it is open, so an error from a
+                button here (for example, attuning a fourth item) would
+                be hidden behind it. Showing it here too means the
+                message is visible where the tap happened.
+              */}
+              {error && <p className="error">{error}</p>}
               <div className="row" style={{ marginTop: "1rem" }}>
                 {equippable && (
                   <IonButton
@@ -437,6 +448,35 @@ export default function CategoryView({ character, category, onChange }) {
                   >
                     Unequip
                   </IonButton>
+                )}
+                {/*
+                  ATTUNE / UNATTUNE
+                  -----------------
+                  Only an item carrying the "attunement" tag gets this
+                  button. An unattuned item offers Attune; an attuned
+                  one offers Unattune instead. The sheet stays open
+                  for both, so the button flips in place. At three
+                  attuned items the backend refuses a fourth and the
+                  error above tells the player to unattune from one
+                  first. selected is re-read from the live character,
+                  so the button flips as soon as the backend answers.
+                */}
+                {hasAttunementTag(selected) && (
+                  selected.attunedSlot ? (
+                    <IonButton
+                      fill="outline"
+                      onClick={() => mutate(() => api.unattuneItem(selected.id))}
+                    >
+                      Unattune
+                    </IonButton>
+                  ) : (
+                    <IonButton
+                      fill="outline"
+                      onClick={() => mutate(() => api.attuneItem(selected.id))}
+                    >
+                      Attune
+                    </IonButton>
+                  )
                 )}
                 {/*
                   THE USE BUTTON (POTIONS AND FOOD ONLY)

@@ -2,6 +2,11 @@ import { useState } from "react";
 import {
   IonButton,
   IonButtons,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
   IonContent,
   IonHeader,
   IonItem,
@@ -17,13 +22,17 @@ import {
 import { api } from "./api";
 import {
   CATEGORY_LABELS,
+  MAX_ATTUNED_ITEMS,
   SLOT_LABELS,
   SLOTS,
   SUBCATEGORY_LABELS,
+  attunedInSlot,
+  attunedItems,
   canEquip,
   equippedInSlot,
   formatPrice,
   formatText,
+  hasAttunementTag,
   hasCharges,
   isOffHandBlocked,
   slotAcceptsText,
@@ -55,6 +64,16 @@ import {
  *   already full, the old item swaps back to the backpack.
  * - If a slot has no fitting items in the backpack, the picker says so
  *   plainly, instead of showing an empty list with no explanation.
+ *
+ * ATTUNEMENT (BELOW THE DOLL)
+ * ---------------------------
+ * Under the doll sits the attunement window: three slots, one per
+ * attuned item a character may hold. Tapping a filled slot opens
+ * that item's detail sheet, where the Unattune button lives.
+ * Attuning itself happens on a detail sheet (here or on the
+ * Inventory screens): only an item carrying the "attunement" tag
+ * gets an Attune button, and at three attuned items the backend
+ * refuses a fourth, telling the player to unattune from one first.
  *
  * WEAPON SETS (DIABLO-STYLE)
  * --------------------------
@@ -226,10 +245,15 @@ export default function EquipmentPanel({ character, onChange }) {
   // character on every render. detailItem itself is a snapshot taken
   // when the slot was tapped, so after a charge is spent the sheet
   // would keep showing the old count. This lookup stays current, so
-  // the charge count updates in place while the sheet stays open.
+  // the charge count (and the attunement state) updates in place
+  // while the sheet stays open.
   const liveDetailItem = detailItem
     ? character.items.find((i) => i.id === detailItem.id) ?? detailItem
     : null;
+
+  // The character's attuned items, in slot order, for the attunement
+  // window below the doll and its "N / 3 attuned" count.
+  const attuned = attunedItems(character);
 
   return (
     <div>
@@ -292,6 +316,61 @@ export default function EquipmentPanel({ character, onChange }) {
       </IonText>
 
       {/*
+        THE ATTUNEMENT WINDOW
+        ---------------------
+        Three slots, one per attuned item a character may hold. A
+        filled slot names its item; tapping it opens that item's
+        detail sheet, where the Unattune button lives. An empty slot
+        is dashed and does nothing when tapped: attuning happens on a
+        detail sheet, not here. At three attuned items the line under
+        the slots says so, so the limit is visible before anyone tries
+        a fourth.
+      */}
+      <IonCard className="attunecard">
+        <IonCardHeader>
+          <IonCardTitle>Attunement</IonCardTitle>
+          <IonCardSubtitle>
+            {attuned.length} / {MAX_ATTUNED_ITEMS} attuned
+          </IonCardSubtitle>
+        </IonCardHeader>
+        <IonCardContent>
+          <div className="attuneslots">
+            {[1, 2, 3].map((slot) => {
+              const item = attunedInSlot(character, slot);
+              return (
+                <div
+                  key={slot}
+                  className={`dollslot ${item ? "filled" : "empty"}`}
+                  onClick={() => {
+                    if (item) {
+                      setDetailItem(item);
+                      setDetailTab("flavor");
+                    }
+                  }}
+                >
+                  <span className="slotlabel">Slot {slot}</span>
+                  {item ? (
+                    <span className={`slotitem rarity-${item.rarity.toLowerCase()}`}>
+                      {item.name}
+                    </span>
+                  ) : (
+                    <span className="slotempty">Empty</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {attuned.length >= MAX_ATTUNED_ITEMS && (
+            <IonText color="medium">
+              <p className="small">
+                Attuned to 3 items. Unattune from one to attune another.
+              </p>
+            </IonText>
+          )}
+        </IonCardContent>
+      </IonCard>
+
+      {/*
         THE SLOT PICKER (MODAL)
         -----------------------
         Opens when you tap an empty slot. Its title names the slot, and
@@ -316,6 +395,9 @@ export default function EquipmentPanel({ character, onChange }) {
         <IonContent className="ion-padding">
           {pickSlot && (
             <>
+              <IonText color="medium">
+                <p>Accepts: {slotAcceptsText(pickSlot)}</p>
+              </IonText>
               {pickable.length === 0 ? (
                 <p className="muted">
                   Nothing in the backpack fits this slot. Add a fitting
@@ -457,7 +539,46 @@ export default function EquipmentPanel({ character, onChange }) {
                   </IonButton>
                 </div>
               )}
+              {/*
+                THE ERROR LINE, INSIDE THE SHEET
+                --------------------------------
+                The panel also shows errors at its top, but this sheet
+                covers the screen while it is open, so an error from a
+                button here (for example, attuning a fourth item) would
+                be hidden behind it. Showing it here too means the
+                message is visible where the tap happened.
+              */}
+              {error && <p className="error">{error}</p>}
               <div className="row" style={{ marginTop: "1rem" }}>
+                {/*
+                  ATTUNE / UNATTUNE
+                  -----------------
+                  Only an item carrying the "attunement" tag gets this
+                  button. An unattuned item offers Attune; an attuned
+                  one offers Unattune instead. The sheet stays open
+                  for both, so the button flips in place. At three
+                  attuned items the backend refuses a fourth and the
+                  error above tells the player to unattune from one
+                  first. The state reads from liveDetailItem, so the
+                  button flips as soon as the backend answers.
+                */}
+                {hasAttunementTag(detailItem) && liveDetailItem && (
+                  liveDetailItem.attunedSlot ? (
+                    <IonButton
+                      fill="outline"
+                      onClick={() => mutate(() => api.unattuneItem(detailItem.id))}
+                    >
+                      Unattune
+                    </IonButton>
+                  ) : (
+                    <IonButton
+                      fill="outline"
+                      onClick={() => mutate(() => api.attuneItem(detailItem.id))}
+                    >
+                      Attune
+                    </IonButton>
+                  )
+                )}
                 <IonButton
                   onClick={async () => {
                     if (await mutate(() => api.unequipItem(detailItem.id))) {

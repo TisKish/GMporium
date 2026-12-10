@@ -10,7 +10,7 @@ import java.util.Set;
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
  * This is one line on a character's inventory list: one item, like a
- * longsword or a Potion of Healing. Each row in the inventory_items
+ * longsword or a healing potion. Each row in the inventory_items
  * database table is one of these objects. It holds the item's name,
  * how many of them there are, what kind of item it is (category +
  * subcategory), how heavy it is, how rare it is, which paper-doll
@@ -30,16 +30,16 @@ public class InventoryItem {
      * THE ITEM'S IDENTITY AND BASIC FACTS
      * -----------------------------------
      * - id: the database's own number for this item row. @Id marks it
-     * as the primary key, and @GeneratedValue means the database
-     * assigns the number itself when the row is saved. You never set
-     * this by hand, and two items never share one.
+     *   as the primary key, and @GeneratedValue means the database
+     *   assigns the number itself when the row is saved. You never set
+     *   this by hand, and two items never share one.
      * - name: what the item is called, for example "Longsword". Shown
-     * on the item card and in the detail sheet.
+     *   on the item card and in the detail sheet.
      * - quantity: how many of this item are in the stack. It starts at
-     * 1. A stack of 20 arrows has quantity 20. Using a consumable
-     * drops this by 1, and the stack disappears at 0.
-     * - notes: free text, for example "2d4+2" on a Potion of Healing or
-     * "+2 AC" on a shield. May be empty (null means "no notes").
+     *   1. A stack of 20 arrows has quantity 20. Using a consumable
+     *   drops this by 1, and the stack disappears at 0.
+     * - notes: free text, for example "2d4+2" on a healing potion or
+     *   "+2 AC" on a shield. May be empty (null means "no notes").
      */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -106,7 +106,7 @@ public class InventoryItem {
      * -----------------------------------------
      * Stored as a decimal with two places (DECIMAL(10,2) in the
      * database), so 0.5 gp for a ration is exact and 50 gp for a
-     * Potion of Healing is exact. A BigDecimal is used instead of a double
+     * healing potion is exact. A BigDecimal is used instead of a double
      * on purpose: doubles store numbers approximately (0.1 + 0.2 is not
      * quite 0.3 in a double), which is fine for a weight but wrong for
      * money. May be empty (null means "price unknown"), and the
@@ -122,11 +122,11 @@ public class InventoryItem {
      * time: a wand with 7 charges is spent down to 0 and refilled
      * later, while its quantity (how many wands) never changes. Two
      * numbers hold that:
-     * - maxCharges: how many charges the item holds when full. NULL
-     * means "this item has no charges at all" (a sword, a rope),
-     * so most items simply leave it empty.
-     * - currentCharges: how many are left right now. NULL alongside
-     * a NULL max; otherwise a number from 0 up to maxCharges.
+     *   - maxCharges: how many charges the item holds when full. NULL
+     *     means "this item has no charges at all" (a sword, a rope),
+     *     so most items simply leave it empty.
+     *   - currentCharges: how many are left right now. NULL alongside
+     *     a NULL max; otherwise a number from 0 up to maxCharges.
      * The numbers are Integers (whole numbers that may be null), not
      * ints, exactly because "no charges" has to be representable.
      * Spending one is useCharge() in CharacterService; refilling to
@@ -148,7 +148,9 @@ public class InventoryItem {
      * HashSet, so the same tag can never appear twice on one item.
      */
     @ManyToMany(fetch = FetchType.EAGER)
-    @JoinTable(name = "inventory_item_tags", joinColumns = @JoinColumn(name = "item_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    @JoinTable(name = "inventory_item_tags",
+            joinColumns = @JoinColumn(name = "item_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private Set<Tag> tags = new HashSet<>();
 
     /** Diablo-style rarity color. Presentational only, no rules hang off it. */
@@ -181,12 +183,25 @@ public class InventoryItem {
     private Integer equippedSet;
 
     /*
+     * ATTUNEMENT SLOT: WHICH OF THE THREE ATTUNEMENT SLOTS THIS ITEM OCCUPIES
+     * -----------------------------------------------------------------------
+     * D&D attunement: a character may be attuned to at most 3 items at
+     * once. This number says which slot this item holds, 1, 2, or 3;
+     * null means "not attuned". It is independent of equipping: an
+     * attuned item may sit in the backpack or be worn, and equipping
+     * or unequipping never touches it. Only an item carrying the
+     * "attunement" tag may be attuned (the service checks), and the
+     * service refuses a fourth attunement and picks the first free
+     * slot. Unattuning clears this back to null.
+     */
+    private Integer attunedSlot;
+
+    /*
      * WHO OWNS THIS ITEM
      * ------------------
      * Every item belongs to exactly one character. @ManyToOne means
      * "many items point at one character", and @JoinColumn says the
      * link is stored in a character_id column on this item's row.
-     * 
      * @JsonBackReference stops Jackson (the JSON writer) from looping
      * forever: a character lists its items, and each item points back
      * at its character, so without this the writer would go
@@ -209,144 +224,60 @@ public class InventoryItem {
      * in it, and it is one line: an item counts as equipped exactly
      * when its equippedSlot is set (not null).
      */
-    public Long getId() {
-        return id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
-    public String getName() {
-        return name;
-    }
+    public int getQuantity() { return quantity; }
+    public void setQuantity(int quantity) { this.quantity = quantity; }
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
 
-    public int getQuantity() {
-        return quantity;
-    }
+    public ItemCategory getCategory() { return category; }
+    public void setCategory(ItemCategory category) { this.category = category; }
 
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
-    }
+    public ItemSubcategory getSubcategory() { return subcategory; }
+    public void setSubcategory(ItemSubcategory subcategory) { this.subcategory = subcategory; }
 
-    public String getNotes() {
-        return notes;
-    }
+    public double getWeight() { return weight; }
+    public void setWeight(double weight) { this.weight = weight; }
 
-    public void setNotes(String notes) {
-        this.notes = notes;
-    }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
 
-    public ItemCategory getCategory() {
-        return category;
-    }
+    public String getEffectText() { return effectText; }
+    public void setEffectText(String effectText) { this.effectText = effectText; }
 
-    public void setCategory(ItemCategory category) {
-        this.category = category;
-    }
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
 
-    public ItemSubcategory getSubcategory() {
-        return subcategory;
-    }
+    public Integer getMaxCharges() { return maxCharges; }
+    public void setMaxCharges(Integer maxCharges) { this.maxCharges = maxCharges; }
 
-    public void setSubcategory(ItemSubcategory subcategory) {
-        this.subcategory = subcategory;
-    }
+    public Integer getCurrentCharges() { return currentCharges; }
+    public void setCurrentCharges(Integer currentCharges) { this.currentCharges = currentCharges; }
 
-    public double getWeight() {
-        return weight;
-    }
+    public Set<Tag> getTags() { return tags; }
+    public void setTags(Set<Tag> tags) { this.tags = tags; }
 
-    public void setWeight(double weight) {
-        this.weight = weight;
-    }
+    public Rarity getRarity() { return rarity; }
+    public void setRarity(Rarity rarity) { this.rarity = rarity; }
 
-    public String getDescription() {
-        return description;
-    }
+    public EquipmentSlot getEquippedSlot() { return equippedSlot; }
+    public void setEquippedSlot(EquipmentSlot equippedSlot) { this.equippedSlot = equippedSlot; }
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
+    public Integer getEquippedSet() { return equippedSet; }
+    public void setEquippedSet(Integer equippedSet) { this.equippedSet = equippedSet; }
 
-    public String getEffectText() {
-        return effectText;
-    }
-
-    public void setEffectText(String effectText) {
-        this.effectText = effectText;
-    }
-
-    public BigDecimal getPrice() {
-        return price;
-    }
-
-    public void setPrice(BigDecimal price) {
-        this.price = price;
-    }
-
-    public Integer getMaxCharges() {
-        return maxCharges;
-    }
-
-    public void setMaxCharges(Integer maxCharges) {
-        this.maxCharges = maxCharges;
-    }
-
-    public Integer getCurrentCharges() {
-        return currentCharges;
-    }
-
-    public void setCurrentCharges(Integer currentCharges) {
-        this.currentCharges = currentCharges;
-    }
-
-    public Set<Tag> getTags() {
-        return tags;
-    }
-
-    public void setTags(Set<Tag> tags) {
-        this.tags = tags;
-    }
-
-    public Rarity getRarity() {
-        return rarity;
-    }
-
-    public void setRarity(Rarity rarity) {
-        this.rarity = rarity;
-    }
-
-    public EquipmentSlot getEquippedSlot() {
-        return equippedSlot;
-    }
-
-    public void setEquippedSlot(EquipmentSlot equippedSlot) {
-        this.equippedSlot = equippedSlot;
-    }
-
-    public Integer getEquippedSet() {
-        return equippedSet;
-    }
-
-    public void setEquippedSet(Integer equippedSet) {
-        this.equippedSet = equippedSet;
-    }
+    public Integer getAttunedSlot() { return attunedSlot; }
+    public void setAttunedSlot(Integer attunedSlot) { this.attunedSlot = attunedSlot; }
 
     /** Convenience for the frontend: equipped means "has a slot". */
-    public boolean isEquipped() {
-        return equippedSlot != null;
-    }
+    public boolean isEquipped() { return equippedSlot != null; }
 
-    public PlayerCharacter getCharacter() {
-        return character;
-    }
-
-    public void setCharacter(PlayerCharacter character) {
-        this.character = character;
-    }
+    public PlayerCharacter getCharacter() { return character; }
+    public void setCharacter(PlayerCharacter character) { this.character = character; }
 }

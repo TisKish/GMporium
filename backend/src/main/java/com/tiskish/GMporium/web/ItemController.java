@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
  * The rule "a player may only touch their OWN items" is enforced in
  * CharacterService, not here. Each service method in this file's path
  * (equipItem, unequipItem, useItem, useCharge, refillCharges,
- * setQuantity, removeItem) loads the item, finds the character that
+ * setQuantity, removeItem, attuneItem, unattuneItem) loads the item, finds the character that
  * item belongs to, and calls requireAccess() on that character
  * BEFORE doing anything. So a player who guesses another player's
  * item id number still gets a 403 (Forbidden) instead of equipping,
@@ -71,7 +71,7 @@ public class ItemController {
      */
     @PostMapping("/api/items/{id}/equip")
     public PlayerCharacter equip(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.EquipItemRequest body) {
+                                 @Valid @RequestBody Requests.EquipItemRequest body) {
         return service.equipItem(id, body.slot());
     }
 
@@ -119,6 +119,35 @@ public class ItemController {
     }
 
     /*
+     * attune() — POST /api/items/{id}/attune
+     * --------------------------------------
+     * Attune to an item, taking one of the character's three
+     * attunement slots. Only an item carrying the "attunement" tag
+     * may be attuned, and a fourth attunement is refused with a
+     * message telling the player to unattune from one first.
+     * Ownership: the service checks that the item belongs to the
+     * caller (or the caller is the DM) before attuning. Returns the
+     * updated character.
+     */
+    @PostMapping("/api/items/{id}/attune")
+    public PlayerCharacter attune(@PathVariable("id") Long id) {
+        return service.attuneItem(id);
+    }
+
+    /*
+     * unattune() — POST /api/items/{id}/unattune
+     * ------------------------------------------
+     * Break the attunement to an item, freeing its slot for another
+     * item. Ownership: the service checks that the item belongs to
+     * the caller (or the caller is the DM) before unattuning.
+     * Returns the updated character.
+     */
+    @PostMapping("/api/items/{id}/unattune")
+    public PlayerCharacter unattune(@PathVariable("id") Long id) {
+        return service.unattuneItem(id);
+    }
+
+    /*
      * refillCharges() — POST /api/items/{id}/refill-charges
      * -----------------------------------------------------
      * Refill an item's charges back to full (its max). Ownership: the
@@ -142,7 +171,7 @@ public class ItemController {
      */
     @PostMapping("/api/items/{id}/quantity")
     public PlayerCharacter setQuantity(@PathVariable("id") Long id,
-            @Valid @RequestBody Requests.SetQuantityRequest body) {
+                                       @Valid @RequestBody Requests.SetQuantityRequest body) {
         return service.setQuantity(id, body.quantity());
     }
 

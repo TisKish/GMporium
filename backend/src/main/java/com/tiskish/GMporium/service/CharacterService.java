@@ -413,6 +413,92 @@ public class CharacterService {
         return c;
     }
 
+    /*
+ * THE ATTUNEMENT LIMIT
+ * --------------------
+ * D&D says a character may be attuned to at most 3 items at once.
+ * This number is the rule: attuneItem() below refuses a fourth,
+ * and the frontend shows three slots in the attunement window.
+ * Change it here and both sides agree, because the frontend reads
+ * the same value from its own MAX_ATTUNED_ITEMS constant.
+ */
+private static final int MAX_ATTUNED_ITEMS = 3;
+
+/*
+ * attuneItem()
+ * ------------
+ * Attune to an item: link the character to it, so it counts as
+ * one of their three attuned items. Steps:
+ *   1. Load the item and check ownership with requireAccess().
+ *   2. Reject it if the item does not carry the "attunement" tag:
+ *      only magic items that require attunement may be attuned.
+ *      The tag check ignores case, though tags are stored lowercase.
+ *   3. Reject it if the item is already attuned: attuning twice
+ *      is a no-op, not a second slot.
+ *   4. Count the character's attuned items. At 3 already, refuse
+ *      with a plain-English message telling the player to unattune
+ *      from one first: the frontend shows this in the detail sheet.
+ *   5. Take the first free slot (1, then 2, then 3): an item freed
+ *      by unattuning leaves its slot open for the next attunement.
+ *   6. Return the updated character.
+ * Attunement is independent of equipping: the item may sit in the
+ * backpack or be worn, and equipping or unequipping never touches
+ * the attunement slot. A stack attunes as one item: the slot
+ * belongs to the stack, not to each copy in it.
+ */
+@Transactional
+public PlayerCharacter attuneItem(Long itemId) {
+    InventoryItem item = findItem(itemId);
+    requireAccess(item.getCharacter()); // only the item's owner (or the DM) may attune to it
+    boolean needsAttunement = item.getTags().stream()
+            .anyMatch(t -> t.getName() != null && t.getName().equalsIgnoreCase("attunement"));
+    if (!needsAttunement) {
+        throw new IllegalArgumentException("This item does not require attunement");
+    }
+    if (item.getAttunedSlot() != null) {
+        throw new IllegalArgumentException("You are already attuned to this item");
+    }
+    PlayerCharacter c = item.getCharacter();
+    long attunedCount = c.getItems().stream()
+            .filter(i -> i.getAttunedSlot() != null)
+            .count();
+    if (attunedCount >= MAX_ATTUNED_ITEMS) {
+        throw new IllegalArgumentException(
+                "You are already attuned to 3 items. Unattune from one first.");
+    }
+    for (int slot = 1; slot <= MAX_ATTUNED_ITEMS; slot++) {
+        final int candidate = slot;
+        boolean taken = c.getItems().stream()
+                .anyMatch(i -> Integer.valueOf(candidate).equals(i.getAttunedSlot()));
+        if (!taken) {
+            item.setAttunedSlot(candidate);
+            break;
+        }
+    }
+    return c;
+}
+
+/*
+ * unattuneItem()
+ * -------------
+ * Break the attunement to an item: its slot is freed, so another
+ * item may take it. Steps:
+ *   1. Load the item and check ownership with requireAccess().
+ *   2. Reject it if the item is not attuned: there is nothing to
+ *      break.
+ *   3. Clear the slot and return the updated character.
+ */
+@Transactional
+public PlayerCharacter unattuneItem(Long itemId) {
+    InventoryItem item = findItem(itemId);
+    requireAccess(item.getCharacter()); // only the item's owner (or the DM) may unattune from it
+    if (item.getAttunedSlot() == null) {
+        throw new IllegalArgumentException("This item is not attuned");
+    }
+    item.setAttunedSlot(null);
+    return item.getCharacter();
+}
+
     // setQuantity(): set how many of an item a stack holds (rations x5
     // to x3, and so on), without dropping the whole stack. At zero, the
     // stack is removed entirely, the same as using the last potion: a
@@ -1123,8 +1209,6 @@ public class CharacterService {
                         "Not enough " + ing.getItemName() + ": need " + needed + ", have " + owned);
             }
         }
-        int costPerCraft = recipe.getGoldCost() == null ? 0 : recipe.getGoldCost();
-        int totalCost = costPerCraft * crafts;
         // Consume the ingredients, stack by stack. A stack gives what
         // it has, up to what is still needed; a stack that hits zero
         // is collected for removal below.

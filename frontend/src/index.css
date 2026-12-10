@@ -239,6 +239,18 @@ ion-input.amountinput { flex: 0 0 7rem; }
 .slotitem { font-weight: bold; font-size: 0.9rem; }
 .slotempty { color: var(--muted); font-size: 0.85rem; font-style: italic; }
 
+/* --- Attunement window (on the equipment screen, under the doll) --- */
+
+/* The card holding the three attunement slots. */
+.attunecard { margin: 0 0 0.75rem 0; }
+
+/* The three slots in a row, sharing the width. Each box reuses the
+   .dollslot styling above (filled = clickable with a hover border,
+   empty = dashed). Long item names wrap instead of overflowing. */
+.attuneslots { display: flex; gap: 0.5rem; }
+.attuneslots .dollslot { flex: 1 1 0; min-width: 0; }
+.attuneslots .slotitem { overflow-wrap: anywhere; }
+
 .portrait {
   grid-area: portrait;
   display: flex;
