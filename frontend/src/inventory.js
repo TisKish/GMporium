@@ -429,6 +429,35 @@ export function canCraft(recipe, character, quantity) {
   return quantity >= 1 && quantity <= maxCraftable(recipe, character);
 }
 
+/*
+ * artisanTools(character): THE ARTISAN TOOLS THIS CHARACTER OWNS
+ * -------------------------------------------------------------
+ * The inventory items carrying the "artisan tool" tag, one entry per
+ * tool name (two stacks of the same tool make one tile, not two).
+ * The crafting screen's grid is built from this list: each tile is a
+ * tool, and tapping it shows that tool's recipes. The tag check
+ * ignores case, though tags are stored lowercase. An item with no
+ * tags is never a tool, and a missing character gives an empty list,
+ * never an error. Note the tag is the whole rule here: a tool without
+ * the tag never gets a tile, even when a recipe names it.
+ */
+export function artisanTools(character) {
+  if (!character || !character.items) return [];
+  const seen = new Set();
+  const tools = [];
+  for (const item of character.items) {
+    if (seen.has(item.name)) continue;
+    const tagged = (item.tags || []).some(
+      (t) => t.name && t.name.toLowerCase() === "artisan tool"
+    );
+    if (tagged) {
+      seen.add(item.name);
+      tools.push(item);
+    }
+  }
+  return tools;
+}
+
 // A short, readable description of what a slot accepts, for the slot
 // picker ("Accepts: GEAR Head"). Shown so the rule is
 // visible instead of hidden.

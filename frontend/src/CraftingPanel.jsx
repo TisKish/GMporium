@@ -5,29 +5,40 @@ import {
   IonCardHeader,
   IonCardSubtitle,
   IonCardTitle,
+  IonCol,
+  IonGrid,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
   IonList,
+  IonRow,
   IonText,
 } from "@ionic/react";
 import { api } from "./api";
-import { canCraft, countOwned, maxCraftable } from "./inventory";
+import {
+  CATEGORY_ICONS,
+  artisanTools,
+  canCraft,
+  countOwned,
+  maxCraftable,
+} from "./inventory";
 
 /*
  * WHAT THIS FILE DOES, IN PLAIN ENGLISH
  * --------------------------------------
- * This is the crafting screen: the recipe book. It shows the recipes
- * this character may see, grouped by the tool each one needs, and lets
- * them craft. It has four parts:
+ * This is the crafting screen: the recipe book. It opens on a grid
+ * of the character's artisan tools (one tile per tool), and tapping
+ * a tile shows that tool's recipes as a list. It has four parts:
  *   1. A gold row: how much gold the character carries, with a box to
  *      set it (loot and shopping both land here).
- *   2. The recipe list: one section per tool the character owns, each
- *      recipe a card with its ingredients, a quantity stepper, and a
- *      Craft button. Recipes for tools the character does not own
- *      never reach this screen: the backend filters them out.
- *   3. The quantity stepper: minus and plus buttons to choose how
- *      many copies to craft, up to what the ingredients and gold allow.
+ *   2. The tool grid: one tile per inventory item carrying the
+ *      "artisan tool" tag, with how many recipes that tool has. A
+ *      tool without the tag never gets a tile.
+ *   3. The recipe list: after tapping a tool, its recipes as cards
+ *      with ingredients, a quantity stepper, and a Craft button.
+ *      Recipes for tools the character does not own never reach this
+ *      screen: the backend filters them out.
  *   4. The DM-only "Add recipe" form: the early way to write recipes
  *      into the book. The DM picks the finished item from the catalog,
  *      names the tool, and lists the ingredients.
@@ -47,6 +58,9 @@ export default function CraftingPanel({ character, isDm, onChange }) {
   // The recipes this character may see. null means "still loading";
   // an empty list means "no tool owned yet, so no recipes to show".
   const [recipes, setRecipes] = useState(null);
+  // The tool whose recipes are shown, by name, or null for the grid.
+  // Tapping a tile sets this; the back button clears it again.
+  const [selectedTool, setSelectedTool] = useState(null);
   // The last error (a failed craft, a failed save), or "" when none.
   const [error, setError] = useState("");
   // A short success message after a craft or a new recipe, or "".
@@ -115,6 +129,18 @@ export default function CraftingPanel({ character, isDm, onChange }) {
   useEffect(() => {
     setGoldValue(String(character.gold ?? 0));
   }, [character.gold]);
+
+  /*
+   * BACK TO THE GRID WHEN THE CHARACTER CHANGES
+   * ------------------------------------------
+   * The DM picks a character before this screen, and each character
+   * owns different tools. When the character changes, a selected tool
+   * from the last character would point at the wrong person's recipes,
+   * so the screen goes back to the tool grid.
+   */
+  useEffect(() => {
+    setSelectedTool(null);
+  }, [character.id]);
 
   /*
    * SEARCH THE CATALOG FOR THE FINISHED ITEM (DM FORM ONLY)
@@ -274,15 +300,125 @@ export default function CraftingPanel({ character, isDm, onChange }) {
   }
 
   /*
-   * GROUP THE RECIPES BY TOOL
-   * -------------------------
-   * The backend already sorts by tool, then by name. Grouping here
-   * turns that flat list into one section per tool ("Herbalism Kit",
-   * "Smith's Tools"), so the screen reads as one block per tool.
+   * THE TOOLS AND THE RECIPES FOR THE SELECTED ONE
+   * ---------------------------------------------
+   * tools: the character's artisan tools, from the "artisan tool"
+   * tag on their inventory items (see artisanTools() in
+   * inventory.js). One tile per tool name.
+   * shownRecipes: when a tile is tapped, the loaded recipes whose
+   * tool name matches that tile. The backend already filtered the
+   * list to tools this character owns, so this is only the
+   * per-tool split for the list view.
    */
-  const groups = {};
-  for (const r of recipes || []) {
-    (groups[r.toolName] = groups[r.toolName] || []).push(r);
+  const tools = artisanTools(character);
+  const shownRecipes = selectedTool
+    ? (recipes || []).filter((r) => r.toolName === selectedTool)
+    : [];
+
+  /*
+   * ONE RECIPE CARD
+   * ---------------
+   * A plain function (not a separate component) that renders one
+   * recipe: its name, what it yields, the ingredient rows with have
+   * versus need for the chosen batch (short rows in red), the
+   * quantity stepper, and the Craft button. It is used by the list
+   * view below, once per recipe of the selected tool.
+   */
+  function renderRecipeCard(recipe) {
+    // The chosen count for this recipe (1 when untouched), the most
+    // this character can afford right now, and whether the chosen
+    // count is affordable.
+    const qty = quantities[recipe.id] ?? 1;
+    const max = maxCraftable(recipe, character);
+    const affordable = canCraft(recipe, character, qty);
+    return (
+      <IonCard key={recipe.id} className="recipecard">
+        <IonCardHeader>
+          <IonCardTitle>
+            {recipe.name}
+            {recipe.outputQuantity > 1 && ` (makes ${recipe.outputQuantity})`}
+          </IonCardTitle>
+          <IonCardSubtitle>
+            Yields {recipe.outputQuantity} x {recipe.output.name}
+            {recipe.goldCost === null || recipe.goldCost === undefined
+              ? " · Free"
+              : ` · ${recipe.goldCost} gp per craft`}
+          </IonCardSubtitle>
+        </IonCardHeader>
+        {/*
+          THE INGREDIENTS
+          ---------------
+          One row per ingredient: its name, and how many you have
+          against how many this batch needs. A short row turns red,
+          so the missing piece is obvious at a glance. The "need"
+          already multiplies by the chosen count: crafting 3 potions
+          needs 6 roots.
+        */}
+        <IonList>
+          {recipe.ingredients.map((ing) => {
+            const owned = countOwned(character, ing.itemName);
+            const needed = ing.quantity * qty;
+            const short = owned < needed;
+            return (
+              <IonItem key={ing.id}>
+                <IonLabel>{ing.itemName}</IonLabel>
+                <IonText color={short ? "danger" : undefined}>
+                  {owned} / {needed}
+                </IonText>
+              </IonItem>
+            );
+          })}
+        </IonList>
+        {/*
+          THE QUANTITY STEPPER AND CRAFT BUTTON
+          --------------------------------------
+          Minus and plus choose how many copies to craft. Plus stops
+          at the most affordable right now, and the line under it
+          says what that most is. The Craft button stays greyed out
+          while the batch is unaffordable (or while a craft is
+          running), so an impossible craft fails before you tap it,
+          not after.
+        */}
+        <div className="qtyrow">
+          <IonButton
+            size="small"
+            disabled={qty <= 1}
+            onClick={() =>
+              setQuantities((q) => ({
+                ...q,
+                [recipe.id]: Math.max(1, qty - 1),
+              }))
+            }
+          >
+            -
+          </IonButton>
+          <span className="qtyvalue">{qty}</span>
+          <IonButton
+            size="small"
+            disabled={qty >= max}
+            onClick={() =>
+              setQuantities((q) => ({
+                ...q,
+                [recipe.id]: Math.min(max, qty + 1),
+              }))
+            }
+          >
+            +
+          </IonButton>
+          <IonButton
+            disabled={!affordable || craftingId === recipe.id}
+            onClick={() => craft(recipe)}
+          >
+            {craftingId === recipe.id ? "Crafting..." : "Craft"}
+          </IonButton>
+        </div>
+        <p className="muted small qtyhint">
+          {max === 0
+            ? "You cannot craft this right now."
+            : `You can craft up to ${max}.`}
+        </p>
+      </IonCard>
+    );
   }
 
   return (
@@ -327,123 +463,72 @@ export default function CraftingPanel({ character, isDm, onChange }) {
       )}
 
       {/*
-        THE RECIPE LIST
-        ---------------
-        Still loading: a plain line. No recipes: an explanation, not
-        an empty screen. The usual reason is that the character owns
-        no artisan tool yet, so nothing is visible to them.
+        THE TOOL GRID / THE RECIPE LIST
+        ------------------------------
+        Two views, one piece of state (selectedTool):
+        - Grid (no tool picked): one tile per artisan tool the
+          character owns, from the "artisan tool" tag on their
+          inventory items. Each tile shows how many recipes that
+          tool has. Still loading: a plain line. No tools at all: an
+          explanation, not an empty screen.
+        - List (a tool picked): a back button to the grid, the tool's
+          name, and its recipe cards. A tool with no recipes yet says
+          so plainly, so the DM can see it needs a recipe written.
       */}
       {recipes === null ? (
         <p className="muted">Loading recipes...</p>
-      ) : recipes.length === 0 ? (
+      ) : selectedTool ? (
+        <div>
+          <IonButton fill="clear" onClick={() => setSelectedTool(null)}>
+            ← All tools
+          </IonButton>
+          <h3 className="toolheading">{selectedTool}</h3>
+          {shownRecipes.length === 0 ? (
+            <p className="muted">
+              No recipes for {selectedTool} yet.
+              {isDm
+                ? " Use Add recipe below to write the first one."
+                : " Ask the DM to add one."}
+            </p>
+          ) : (
+            shownRecipes.map((recipe) => renderRecipeCard(recipe))
+          )}
+        </div>
+      ) : tools.length === 0 ? (
         <p className="muted">
-          No recipes to show yet. A recipe only appears when you own the tool
-          it needs, for example a Herbalism Kit. Add the tool to your
-          inventory and its recipes will show up here.
+          No artisan tools yet. A tool only appears here when it carries
+          the "artisan tool" tag in your inventory, for example a
+          Herbalism Kit. Tag the tool and its tile will show up here.
         </p>
       ) : (
-        Object.keys(groups).map((tool) => (
-          <div key={tool}>
-            <h3 className="toolheading">{tool}</h3>
-            {groups[tool].map((recipe) => {
-              // The chosen count for this recipe (1 when untouched),
-              // the most this character can afford right now, and
-              // whether the chosen count is affordable.
-              const qty = quantities[recipe.id] ?? 1;
-              const max = maxCraftable(recipe, character);
-              const affordable = canCraft(recipe, character, qty);
+        <IonGrid>
+          <IonRow>
+            {tools.map((tool) => {
+              // How many recipes this tool has, for the tile's
+              // subtitle. The recipes are already filtered to tools
+              // this character owns, so this is just a count.
+              const count = (recipes || []).filter(
+                (r) => r.toolName === tool.name
+              ).length;
               return (
-                <IonCard key={recipe.id} className="recipecard">
-                  <IonCardHeader>
-                    <IonCardTitle>
-                      {recipe.name}
-                      {recipe.outputQuantity > 1 &&
-                        ` (makes ${recipe.outputQuantity})`}
-                    </IonCardTitle>
-                    <IonCardSubtitle>
-                      Yields {recipe.outputQuantity} x {recipe.output.name}
-                      {recipe.goldCost === null || recipe.goldCost === undefined
-                        ? " · Free"
-                        : ` · ${recipe.goldCost} gp per craft`}
-                    </IonCardSubtitle>
-                  </IonCardHeader>
-                  {/*
-                    THE INGREDIENTS
-                    ---------------
-                    One row per ingredient: its name, and how many you
-                    have against how many this batch needs. A short
-                    row turns red, so the missing piece is obvious at
-                    a glance. The "need" already multiplies by the
-                    chosen count: crafting 3 potions needs 6 roots.
-                  */}
-                  <IonList>
-                    {recipe.ingredients.map((ing) => {
-                      const owned = countOwned(character, ing.itemName);
-                      const needed = ing.quantity * qty;
-                      const short = owned < needed;
-                      return (
-                        <IonItem key={ing.id}>
-                          <IonLabel>{ing.itemName}</IonLabel>
-                          <IonText color={short ? "danger" : undefined}>
-                            {owned} / {needed}
-                          </IonText>
-                        </IonItem>
-                      );
-                    })}
-                  </IonList>
-                  {/*
-                    THE QUANTITY STEPPER AND CRAFT BUTTON
-                    --------------------------------------
-                    Minus and plus choose how many copies to craft.
-                    Plus stops at the most affordable right now, and
-                    the line under it says what that most is. The
-                    Craft button stays greyed out while the batch is
-                    unaffordable (or while a craft is running), so an
-                    impossible craft fails before you tap it, not after.
-                  */}
-                  <div className="qtyrow">
-                    <IonButton
-                      size="small"
-                      disabled={qty <= 1}
-                      onClick={() =>
-                        setQuantities((q) => ({
-                          ...q,
-                          [recipe.id]: Math.max(1, qty - 1),
-                        }))
-                      }
-                    >
-                      -
-                    </IonButton>
-                    <span className="qtyvalue">{qty}</span>
-                    <IonButton
-                      size="small"
-                      disabled={qty >= max}
-                      onClick={() =>
-                        setQuantities((q) => ({
-                          ...q,
-                          [recipe.id]: Math.min(max, qty + 1),
-                        }))
-                      }
-                    >
-                      +
-                    </IonButton>
-                    <IonButton
-                      disabled={!affordable || craftingId === recipe.id}
-                      onClick={() => craft(recipe)}
-                    >
-                      {craftingId === recipe.id ? "Crafting..." : "Craft"}
-                    </IonButton>
-                  </div>
-                  <p className="muted small qtyhint">
-                    {max === 0
-                      ? "You cannot craft this right now."
-                      : `You can craft up to ${max}.`}
-                  </p>
-                </IonCard>
+                <IonCol key={tool.name} size="6">
+                  <IonCard
+                    className="catcard"
+                    onClick={() => setSelectedTool(tool.name)}
+                  >
+                    <IonCardHeader>
+                      <IonIcon icon={CATEGORY_ICONS.TOOL} className="caticon" />
+                      <IonCardTitle>{tool.name}</IonCardTitle>
+                      <IonCardSubtitle>
+                        {count} {count === 1 ? "recipe" : "recipes"}
+                      </IonCardSubtitle>
+                    </IonCardHeader>
+                  </IonCard>
+                </IonCol>
               );
             })}
-          </div>
-        ))
+          </IonRow>
+        </IonGrid>
       )}
 
       {/*
