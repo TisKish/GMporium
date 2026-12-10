@@ -373,6 +373,62 @@ export function formatPrice(price) {
   return `${price} gp`;
 }
 
+/*
+ * countOwned(character, itemName): HOW MANY OF ONE ITEM YOU OWN
+ * -------------------------------------------------------------
+ * Adds up every stack with that exact name. Recipes match
+ * ingredients by name, so this is how the crafting screen works
+ * out "I have 3 Mandrake Root" even when the roots sit in two
+ * stacks. The name must match exactly, including capital letters.
+ * A missing character or a missing item gives 0, never an error.
+ */
+export function countOwned(character, itemName) {
+  if (!character || !character.items) return 0;
+  return character.items
+    .filter((i) => i.name === itemName)
+    .reduce((n, i) => n + (i.quantity || 0), 0);
+}
+
+/*
+ * maxCraftable(recipe, character): HOW MANY TIMES YOU CAN CRAFT THIS
+ * --------------------------------------------------------------------
+ * The most copies of a recipe you can afford right now. The limit is
+ * the smallest of:
+ *   - for each ingredient: owned divided by needed per craft,
+ *     rounded down (3 roots / 2 per potion = 1 potion);
+ *   - when the recipe costs gold: your gold divided by the cost per
+ *     craft, rounded down. A free recipe (no gold cost) skips this.
+ * Zero when any ingredient is missing or the gold is short. The
+ * crafting screen uses this for the quantity stepper's top end and
+ * for the "you can craft x3" hint, and the backend checks the same
+ * thing again before it takes anything.
+ */
+export function maxCraftable(recipe, character) {
+  if (!recipe || !recipe.ingredients || recipe.ingredients.length === 0) return 0;
+  let max = Infinity;
+  for (const ing of recipe.ingredients) {
+    const owned = countOwned(character, ing.itemName);
+    max = Math.min(max, Math.floor(owned / ing.quantity));
+  }
+  if (recipe.goldCost !== null && recipe.goldCost !== undefined && recipe.goldCost > 0) {
+    const gold = character ? character.gold || 0 : 0;
+    max = Math.min(max, Math.floor(gold / recipe.goldCost));
+  }
+  return max === Infinity ? 0 : max;
+}
+
+/*
+ * canCraft(recipe, character, quantity): CAN YOU CRAFT THIS MANY?
+ * ----------------------------------------------------------------
+ * True when the quantity is at least 1 and no more than what
+ * maxCraftable() says you can afford. The crafting screen uses this
+ * to enable or disable the Craft button: a batch you cannot afford
+ * stays greyed out instead of failing after you tap it.
+ */
+export function canCraft(recipe, character, quantity) {
+  return quantity >= 1 && quantity <= maxCraftable(recipe, character);
+}
+
 // A short, readable description of what a slot accepts, for the slot
 // picker ("Accepts: GEAR Head"). Shown so the rule is
 // visible instead of hidden.

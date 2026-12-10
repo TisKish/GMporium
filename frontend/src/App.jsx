@@ -21,6 +21,7 @@ import {
 import { api, setCredentials, clearCredentials } from "./api";
 import CategoryGrid from "./CategoryGrid";
 import CategoryView from "./CategoryView";
+import CraftingPanel from "./CraftingPanel";
 import EquipmentPanel from "./EquipmentPanel";
 import { CATEGORY_LABELS } from "./inventory";
 
@@ -104,8 +105,9 @@ export default function App() {
   const [characters, setCharacters] = useState([]);
   const [screen, setScreen] = useState("landing");
   // Which screen the character picker should open after you pick a
-  // character: "inventory" (category grid) or "equipment" (paper doll).
-  // Only the DM sees the picker, so this only matters for the DM.
+  // character: "inventory" (category grid), "equipment" (paper doll),
+  // or "crafting" (recipe book). Only the DM sees the picker, so this
+  // only matters for the DM.
   const [pickerTarget, setPickerTarget] = useState("inventory");
   const [selectedId, setSelectedId] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -210,6 +212,24 @@ export default function App() {
   }
 
   /*
+   * OPEN CRAFTING (FROM THE LANDING SCREEN)
+   * --------------------------------------
+   * Same as Inventory and Equipment above: one character goes
+   * straight to the recipe book, more than one (the DM) gets the
+   * character picker first, and pickerTarget remembers "crafting"
+   * so the picker knows where to send them.
+   */
+  function openCrafting() {
+    if (characters.length === 1) {
+      setSelectedId(characters[0].id);
+      setScreen("crafting");
+    } else if (characters.length > 1) {
+      setPickerTarget("crafting");
+      setScreen("characters");
+    }
+  }
+
+  /*
    * GO BACK (THE HEADER BACK BUTTON)
    * -------------------------------
    * Walk one step back up the flow:
@@ -219,7 +239,7 @@ export default function App() {
    * this function is what it calls when it is tapped.
    */
   function goBack() {
-    if (screen === "equipment") {
+    if (screen === "equipment" || screen === "crafting") {
       setScreen(characters.length > 1 ? "characters" : "landing");
     } else if (screen === "category") {
       setSelectedCategory(null);
@@ -242,6 +262,7 @@ export default function App() {
     if (screenName === "categories") return "Inventory";
     if (screenName === "category") return CATEGORY_LABELS[selectedCategory] || "Inventory";
     if (screenName === "equipment") return "Equipment";
+    if (screenName === "crafting") return "Crafting";
     return "GMporium";
   }
 
@@ -410,6 +431,14 @@ export default function App() {
                         </IonCardSubtitle>
                       </IonCardHeader>
                     </IonCard>
+                    <IonCard className="landingcard" onClick={openCrafting}>
+                      <IonCardHeader>
+                        <IonCardTitle>Crafting</IonCardTitle>
+                        <IonCardSubtitle>
+                          Recipe book · brew and build from what you carry
+                        </IonCardSubtitle>
+                      </IonCardHeader>
+                    </IonCard>
                   </>
                 )}
                 <p className="muted small">
@@ -437,7 +466,13 @@ export default function App() {
                     className="landingcard"
                     onClick={() => {
                       setSelectedId(c.id);
-                      setScreen(pickerTarget === "equipment" ? "equipment" : "categories");
+                      setScreen(
+                        pickerTarget === "equipment"
+                          ? "equipment"
+                          : pickerTarget === "crafting"
+                            ? "crafting"
+                            : "categories"
+                      );
                     }}
                   >
                     <IonCardHeader>
@@ -504,6 +539,26 @@ export default function App() {
             */}
             {screen === "equipment" && selected && (
               <EquipmentPanel character={selected} onChange={handleChange} />
+            )}
+
+            {/*
+              THE CRAFTING SCREEN (RECIPE BOOK)
+              ---------------------------------
+              The recipes this character may see, grouped by tool, with
+              a quantity stepper and a Craft button on each card. The
+              book itself is in CraftingPanel.jsx; this block only hands
+              it the selected character, whether the login is the DM
+              (the DM sees the whole party, so more than one character
+              means DM: the "Add recipe" form is DM only), and
+              handleChange() so it can swap in the updated character
+              after a craft or a gold change.
+            */}
+            {screen === "crafting" && selected && (
+              <CraftingPanel
+                character={selected}
+                isDm={characters.length > 1}
+                onChange={handleChange}
+              />
             )}
           </div>
         </IonContent>

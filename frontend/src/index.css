@@ -136,6 +136,34 @@ ion-input.amountinput { flex: 0 0 7rem; }
 .chargecard { margin: 0 0 0.75rem 0; }
 .chargecard ion-list { padding: 0; }
 
+/* --- Crafting (recipe book) --- */
+
+/* The gold card at the top of the crafting screen, and the recipe
+   cards below it: the same card styling as the tiles, with their
+   lists and buttons inside. IonList/IonItem supply the rows, so
+   these only set the spacing. */
+.goldcard { margin: 0 0 0.75rem 0; }
+.recipecard { margin: 0 0 0.75rem 0; }
+.recipecard ion-list { padding: 0; }
+
+/* The tool heading above each group of recipes ("Herbalism Kit"). */
+.toolheading { margin: 1rem 0 0.5rem; }
+
+/* The gold row inside the gold card: the input takes the space, the
+   Set button sits at its right, and both sit at the bottom of the
+   row so the button lines up with the typed number. */
+.goldrow { display: flex; gap: 0.5rem; align-items: end; padding: 0 1rem 1rem; }
+.goldrow ion-input { flex: 1 1 auto; }
+
+/* The quantity stepper row inside a recipe card: minus, the count,
+   plus, and the Craft button in one line. The count is centered in a
+   fixed slot so the buttons do not jump when the number grows. */
+.recipecard .qtyrow { padding: 0 1rem; }
+.qtyvalue { min-width: 2rem; text-align: center; font-weight: 600; }
+
+/* The "you can craft up to 3" hint under the stepper. */
+.qtyhint { padding: 0 1rem 1rem; margin: 0; }
+
 .error { color: var(--danger); }
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }
